@@ -35,6 +35,7 @@ const CAT = [
     ['Places & things', 'Beacon', '#2dd4bf'],
     ['Places & things', 'Mesh radio', '#facc15'],
     ['Places & things', 'Two-way radio', '#b45309'],
+    ['Places & things', 'Military', '#556b2f'],
     ['Background', 'Network', '#60a5fa'],
     ['Background', 'Unidentified', '#94a3b8'],
 ];

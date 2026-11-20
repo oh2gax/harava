@@ -4,6 +4,14 @@ Short notes for users, newest first. Each version is one day of development (v.D
 The full technical history is in CHANGELOG.md. The newest heading gives the version shown
 under the app name.
 
+## v.20112026 — In step with Fieldwatch 1.2.0
+
+- **Fieldwatch 1.2.0 renamed its AirTag signature** — it is now *Find My (AirTag or other Apple)*. Harava knew it only as *Apple AirTags*. With exports made by 1.2.0, Find My radios heard only in a Sit would have shown as Unidentified (151 radios in a trial with the data of 8–12 November), and the note *layer by Harava* would have gone from the others. Harava now knows both names. Old imports are not affected.
+- **Signature table at catalog 114** — 64 new Fieldwatch signatures have their layers: Galaxy Watch and Galaxy Buds, Samsung TV and Google Cast (on *TV & media*), BTHome sensors (on *Sensor*), HomeKit, Matter, Exposure Notification, more two-way radios, dashcams and others. Two glasses signatures have new names (*Even Realities G1 / G2*, *Brilliant Labs glasses*).
+- **Military layer** — Fieldwatch has a new class with one signature so far, a laser range-finder binocular.
+- **The import formats have not changed** — the "standard" in Fieldwatch's notes, Radio Signature Interchange, is the file format of its signature catalog. The log and Sit exports are the same as in 1.1.43. The log defect of 12 November (a part of the log is deleted at every start) is still there in 1.2.0.
+- **Guides** — User guide 1.9.
+
 ## v.12112026 — What really travelled with you, and what is always with you
 
 - **At your stops, or only on the same road** — *Travelled with me* used to mark every address heard 500 m apart, which on a motorway takes 18 seconds. Harava now finds your **stops** (the phone stayed within 150 m for five minutes or more) and gives two levels. **at N stops** (amber): the device was heard at two or more of your stops, at least 500 m apart, so it was with you at both. **same road** (grey): it was beside you for at least two minutes while you moved a kilometre or more, but never at two stops, which is normal in traffic. Anything you only passed gets no tag. On a 23 km drive the old rule marked 57 addresses; now it is the watch or phone that rode along (a few rows) and some twenty devices on the same road.

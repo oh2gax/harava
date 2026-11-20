@@ -43,7 +43,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\itshape Harava --- what your phone heard, raked together}
-\fancyhead[R]{\small\itshape User guide, version 1.8 --- November 2026}
+\fancyhead[R]{\small\itshape User guide, version 1.9 --- November 2026}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 \hypersetup{pdftitle={Harava - User guide},pdfauthor={Otso Laakso, OH2GAX}}
@@ -64,7 +64,7 @@
 \begin{document}
 \thispagestyle{plain}
 \begin{center}
-{\small Harava project \quad$\cdot$\quad User guide, version 1.8 \quad$\cdot$\quad 12 November 2026}\par\vspace{10pt}
+{\small Harava project \quad$\cdot$\quad User guide, version 1.9 \quad$\cdot$\quad 20 November 2026}\par\vspace{10pt}
 {\LARGE\bfseries Harava}\par\vspace{5pt}
 {\large\bfseries How to collect with Fieldwatch and read what your phone heard:\\ import, map, devices, layers and the classroom phone check}\par\vspace{8pt}
 {\normalsize Otso Laakso (OH2GAX)}\par
@@ -92,7 +92,7 @@ Section~\ref{sec:collect} tells how to collect with Fieldwatch so that nothing i
 \subsection{What Fieldwatch hears}
 Every Wi-Fi access point sends a short \emph{beacon} about ten times a second, with its address (BSSID) and usually its network name (SSID). Every Bluetooth~LE gadget that wants to be found sends \emph{advertisements}: its address, sometimes a name, a company number and a few bytes of data. Fieldwatch on your phone picks these up and writes down, for each one, \emph{what} was heard (address, name, signal strength, the raw bytes) and \emph{where your phone was} at that moment (GPS).
 
-\lead{Signatures.} Fieldwatch compares every radio with its catalog of about 260 \emph{signatures}: patterns in the address, the name, the company number or the data that point to a kind of device --- \emph{Apple AirTags}, \emph{Ray-Ban / Meta glasses}, \emph{Tesla}, \emph{Flock Safety Cameras}, \emph{Ruuvi}, and so on. A signature is a pattern match, not an identity: it says ``this looks like an AirTag'', not whose AirTag it is.
+\lead{Signatures.} Fieldwatch compares every radio with its catalog of about 330 \emph{signatures}: patterns in the address, the name, the company number or the data that point to a kind of device --- \emph{Find My (AirTag or other Apple)}, \emph{Ray-Ban / Meta glasses}, \emph{Tesla}, \emph{Flock Safety Cameras}, \emph{Ruuvi}, and so on. A signature is a pattern match, not an identity: it says ``this looks like an AirTag'', not whose AirTag it is.
 
 \lead{Random addresses.} Phones, PCs and earbuds change their Bluetooth address every few minutes to protect their owners' privacy. One phone can therefore appear as many radios during a day. Such addresses carry the flag \texttt{RAND}.
 
@@ -366,7 +366,7 @@ Harava remembers your choice. The \emph{Categories} card on the map shows the sa
 \toprule
 Group & Layer & Examples from the catalog\\
 \midrule
-Watch list & Glasses \& VR & Ray-Ban / Meta, Even G1, Snap Spectacles, Vuzix, RayNeo, Brilliant Frame; Meta Quest and other VR headsets\\
+Watch list & Glasses \& VR & Ray-Ban / Meta, Even Realities G1 / G2, Snap Spectacles, Vuzix, RayNeo, Brilliant Labs, Mentra Live; Meta Quest and other VR headsets\\
 (icon pins) & Tracker & Apple AirTags and Find My accessories (not iPhones: see Section~\ref{sec:reading}), Google Find Hub, Samsung SmartTag, Tile, Chipolo, Pebblebee, DULT\\
  & Surveillance & Flock Safety, Axis, Dahua, traffic sensors (BlipTrack, BlueTOAD)\\
  & Police / body cam & Axon, Digital Ally, in-car routers\\
@@ -383,7 +383,8 @@ Places \& things & Vehicle, EV charger & Tesla, Audi MMI, BMW, CarPlay, tyre-pre
  & Home \& IoT, Thermostat & Govee, Tuya, Amazon, Hue lamps, appliances; ecobee, Nest\\
  & TV \& media, Printer, Sensor & Samsung and LG TVs, Roku, soundbars; HP, Epson, AirPrint; Ruuvi, SensorPush\\
  & Shelf label / sign, Beacon, Mesh radio & electronic shelf labels; iBeacon, Estimote; Meshtastic, goTenna\\
- & Two-way radio & Icom ID-52, Bluetooth speaker-microphones of Icom, Yaesu and Kenwood, PTT buttons\\
+ & Two-way radio & Icom ID-52, IC-705 and others, Bluetooth speaker-microphones of Icom, Yaesu and Kenwood, PTT buttons\\
+ & Military & a laser range-finder binocular (the one signature of Fieldwatch's class so far)\\
 \midrule
 Background & Network & Wi-Fi access points and routers\\
  & Unidentified & no signature matched: most random Bluetooth addresses\\
@@ -533,7 +534,7 @@ On 8 November two radios were \emph{at stops}: a D-Link 4G router (about $-70$\d
 
 \lead{Trackers.} An AirTag or other tag \emph{near its owner} is normal: every Apple user carries some. A tag \emph{separated} from its owner and heard in several places along your way, over a long time, deserves a closer look. Fieldwatch and Harava read the mode from the raw data: for Apple Find My a full-key frame means separated; for Google Find Hub and DULT a flag byte tells it. Signals from one tag change address too, so look at the pattern, not at one address.
 
-\lead{An ``AirTag'' is usually an iPhone.} Every device of Apple's Find My network sends the same kind of message: AirTags, but also iPhones, iPads and Macs (so that they can be found), AirPods, and other makers' Find My items. Fieldwatch's \emph{Apple AirTags} signature matches the message itself, so most of its ``AirTags'' are phones and computers --- in the author's data of 8--10 November, 320 of 352. One byte of the message tells the kind of device, and Harava reads it:
+\lead{An ``AirTag'' is usually an iPhone.} Every device of Apple's Find My network sends the same kind of message: AirTags, but also iPhones, iPads and Macs (so that they can be found), AirPods, and other makers' Find My items. Fieldwatch's signature for it --- \emph{Apple AirTags} up to Fieldwatch 1.1.44, \emph{Find My (AirTag or other Apple)} from 1.2.0 --- matches the message itself, so most of its ``AirTags'' are phones and computers --- in the author's data of 8--10 November, 320 of 352. One byte of the message tells the kind of device, and Harava reads it:
 \begin{itemize}[leftmargin=1.2em]
 \item \textbf{Apple device (Find My)} and \textbf{Apple device, offline (Find My)} --- an iPhone, iPad or Mac; moved to the \emph{Apple device} layer. \emph{Offline} is the full-key message of a device without a network connection (asleep, switched off or lost);
 \item \textbf{AirPods or Beats (Find My)} --- moved to the \emph{Audio} layer;

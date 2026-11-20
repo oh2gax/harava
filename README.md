@@ -305,9 +305,9 @@ Every device class in Fieldwatch's signature catalogue is its own map layer, wit
 
 | Group | Layers |
 |-------|--------|
-| **Watch list** (icon pins) | 🕶️ **Glasses & VR** (Ray-Ban / Meta, Even G1, Snap Spectacles, Vuzix, RayNeo, Brilliant Frame, and VR headsets such as Meta Quest) · 🏷️ **Tracker** (AirTag / Find My accessories — iPhones, iPads and Macs that send Find My are moved to Apple device — Find Hub, DULT, SmartTag, Tile, Chipolo, Pebblebee) · 🎥 **Surveillance** · 🚓 **Police / body cam** · 🚁 **Drone** · 💀 **Hacking tool** |
+| **Watch list** (icon pins) | 🕶️ **Glasses & VR** (Ray-Ban / Meta, Even Realities G1 / G2, Snap Spectacles, Vuzix, RayNeo, Brilliant Labs, Mentra Live, and VR headsets such as Meta Quest) · 🏷️ **Tracker** (AirTag / Find My accessories — iPhones, iPads and Macs that send Find My are moved to Apple device — Find Hub, DULT, SmartTag, Tile, Chipolo, Pebblebee) · 🎥 **Surveillance** · 🚓 **Police / body cam** · 🚁 **Drone** · 💀 **Hacking tool** |
 | **Personal** | Phone / PC · Apple device · Android / Google · Samsung · Windows PC · Audio · Wearable · Health |
-| **Places & things** | Vehicle · EV charger · Camera · Smart lock · Home & IoT · TV & media · Printer · Sensor · Thermostat · Shelf label / sign · Beacon · Mesh radio · Two-way radio |
+| **Places & things** | Vehicle · EV charger · Camera · Smart lock · Home & IoT · TV & media · Printer · Sensor · Thermostat · Shelf label / sign · Beacon · Mesh radio · Two-way radio · Military |
 | **Background** | Network (Wi-Fi access points) · Unidentified |
 
 *EV charger*, *TV & media*, *Printer* and *Sensor* are Harava's own layers: Fieldwatch files such radios under Home & IoT. So are *Apple device*, *Android / Google*, *Samsung* and *Windows PC*, which Fieldwatch files under one class of phones and computers (Phone / PC keeps the rest: phone hotspots, Fast Pair accessories). Harava moves them by signature name (`SIG_LAYER` in `harava.py`) and by its own rules (`ids/harava_ids.json`), which also catch a TV's or a printer's own Wi-Fi Direct network.

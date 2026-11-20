@@ -7,8 +7,11 @@ a radio matched into its log ("fleets"). Harava turns a signature name into a de
 signature_classes.json: signature name -> class (FINDER, PHONE, VEHICLE ...). Fieldwatch gets new
 signatures and classes often, so this table has to follow.
 
-This tool downloads Fieldwatch's stock catalog (dist/fieldwatch-signatures-v2.json) and its
-latest version note (dist/app-update.json), and
+This tool downloads Fieldwatch's stock catalog and its latest version note (dist/app-update.json).
+From Fieldwatch 1.2.0 the catalog is dist/fieldwatch-signatures.rsi ("Radio Signature Interchange",
+format "radio-signatures": the same JSON as before with a publisher added); the older file
+dist/fieldwatch-signatures-v2.json is read when the new one cannot be. Then it
+
 
   python tools/update_fieldwatch_signatures.py            rewrites signature_classes.json
   python tools/update_fieldwatch_signatures.py --check    only tells what is different
@@ -28,7 +31,10 @@ import urllib.request
 from datetime import date
 
 RAW = "https://raw.githubusercontent.com/OffGridPete/Fieldwatch/main/"
-CATALOG = RAW + "dist/fieldwatch-signatures-v2.json"
+CATALOGS = ("dist/fieldwatch-signatures.rsi",          # Fieldwatch 1.2.0 and newer
+            "dist/fieldwatch-signatures-v2.json")       # 1.1.12 - 1.1.44; still published
+# A class Fieldwatch gives when it does not know the product (a name prefix only): no layer on purpose.
+NO_LAYER_CLASSES = {"OTHER"}
 APP = RAW + "dist/app-update.json"
 CHANGELOG = "https://github.com/OffGridPete/Fieldwatch/blob/main/CHANGELOG.md"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,7 +73,20 @@ def main():
         old_catalog = int(m.group(1)) if m else None
 
     print("Downloading the Fieldwatch catalog ...")
-    cat = fetch(CATALOG)
+    cat, source = None, ""
+    for path in CATALOGS:
+        try:
+            got = fetch(RAW + path)
+        except Exception as e:
+            print(f"  (could not read {path}: {e})")
+            continue
+        if isinstance(got, dict) and len(got.get("fleets") or []) >= 50:
+            cat, source = got, path
+            break
+        print(f"  ({path} does not look like a catalog)")
+    if cat is None:
+        sys.exit("No catalog could be read; nothing was changed.")
+    print(f"  read {source} (format {cat.get('format', '?')} {cat.get('formatVersion', '?')})")
     try:
         app = fetch(APP)
     except Exception as e:                                     # the version note is only for information
@@ -82,7 +101,7 @@ def main():
     changed = sorted(n for n in new if n in old_classes and old_classes[n] != new[n])
     retired = sorted(n for n in old_classes if n not in new)
     layers = harava_classes()
-    no_layer = sorted({c for c in new.values() if c} - layers) if layers is not None else []
+    no_layer = sorted({c for c in new.values() if c} - layers - NO_LAYER_CLASSES) if layers is not None else []
 
     print(f"Fieldwatch now: version {version or '?'}, catalog {catalog}, {len(new)} signatures")
     print(f"Harava's table: version {old.get('app_version') or '?'}, catalog {old_catalog if old_catalog is not None else '?'}, "
@@ -109,7 +128,7 @@ def main():
     classes = dict(old_classes)
     classes.update(new)
     out = {
-        "source": f"OffGridPete/Fieldwatch dist/fieldwatch-signatures-v2.json (MIT), catalogVersion {catalog}",
+        "source": f"OffGridPete/Fieldwatch {source} (MIT), catalogVersion {catalog}",
         "catalog": catalog,
         "app_version": version,
         "fetched": date.today().isoformat(),

@@ -235,6 +235,13 @@ except Exception:
 # Where Harava files a signature differently from Fieldwatch. Fieldwatch calls a Meta Quest headset
 # a wearable; in Harava headsets share the Glasses & VR layer with the glasses (tagged "VR?").
 SIG_CLASS_OVERRIDE = {"Meta Quest": "GLASSES"}
+# Fieldwatch's signature for Apple's Find My message, under both of its names: "Apple AirTags" up to
+# catalog 113, "Find My (AirTag or other Apple)" from catalog 114 (Fieldwatch 1.2.0, 19 Nov 2026).
+# It matches the message type alone, so Harava reads the kind of device itself (findmy_info()).
+FINDMY_SIGS = {"Apple AirTags", "Find My (AirTag or other Apple)"}
+# A class Fieldwatch gives to a signature whose product it does not know (a name prefix only):
+# no layer on purpose. The radio keeps its signature name and stays Unidentified.
+NO_LAYER_CLASSES = {"OTHER"}
 
 # Signature class -> the category shown in the app. The first match in
 # CLASS_PRIORITY wins when a radio matched several signatures.
@@ -259,6 +266,7 @@ CLASS_CATEGORY = {
     "BEACON": "Beacon",
     "MESH": "Mesh radio",
     "TWO_WAY": "Two-way radio",
+    "MILITARY": "Military",
     "ISP": "Network",
 }
 # Layers that are not a Fieldwatch class of their own. Fieldwatch files TVs, printers and sensors
@@ -271,10 +279,12 @@ PHONE_LAYERS = ["Phone / PC", "Apple device", "Android / Google", "Samsung", "Wi
 SIG_LAYER = {
     "Apple Device": "Apple device", "Google": "Android / Google", "Microsoft Device": "Windows PC",
     "LG webOS TV": "TV & media", "Roku": "TV & media",
+    "Samsung TV": "TV & media", "Google Cast": "TV & media", "Vizio": "TV & media",
     "HP": "Printer", "Epson": "Printer",
     "Ruuvi": "Sensor", "Blue Maestro": "Sensor", "SensorPush": "Sensor", "RadiaCode": "Sensor",
+    "BTHome": "Sensor",
 }
-CLASS_PRIORITY = ["HACKING", "SURVEILLANCE", "LAW_ENFORCEMENT", "DRONE", "GLASSES", "FINDER",
+CLASS_PRIORITY = ["HACKING", "SURVEILLANCE", "LAW_ENFORCEMENT", "MILITARY", "DRONE", "GLASSES", "FINDER",
                   "VEHICLE", "CAMERA", "LOCK", "MESH", "TWO_WAY", "WEARABLE", "HEALTH", "AUDIO", "HOME",
                   "THERMOSTAT", "SIGNAGE", "BEACON", "PHONE", "ISP"]
 # Glasses and VR headsets share one layer. Meta uses the same Bluetooth ID (0x058E / FEB8) for
@@ -1877,7 +1887,7 @@ def build_devices(hears, stops=None):
         uuids = next((h["uuids"] for h in hs if h["uuids"]), "")
         hv = identify(kind, name, mfg, raw, uuids)
         reclass = ""
-        if kind == "BLE" and "Apple AirTags" in fleets:
+        if kind == "BLE" and FINDMY_SIGS.intersection(fleets):
             # Fieldwatch's AirTag signature matches every Find My message. Look through all the
             # advertisements of this address for one that tells the kind of device.
             if not (hv and hv["id"].startswith("findmy-")):
@@ -1891,7 +1901,7 @@ def build_devices(hears, stops=None):
                         hv = _findmy_ident("findmy-unknown")      # a Sit row: no advertisement to read
             if hv and hv["id"].startswith("findmy-") and hv["layer"] != "Tracker":
                 # not a tag: the layer comes from the other signatures, or from what the message says
-                cls2, cat2 = classify("+".join(x for x in fleets if x != "Apple AirTags"), name, kind)
+                cls2, cat2 = classify("+".join(x for x in fleets if x not in FINDMY_SIGS), name, kind)
                 reclass = cat
                 # (the class stays a Fieldwatch class: Fieldwatch did name this radio, only too broadly)
                 cls, cat = (cls2, cat2) if cat2 != "Unidentified" else \
@@ -3276,7 +3286,7 @@ def api_ids():
             c = SIG_CLASS_OVERRIDE.get(f) or SIG_CLASS.get(f)
             if f and c is None:
                 sig_unknown[f] += 1
-            elif f and c and c not in CLASS_CATEGORY:
+            elif f and c and c not in CLASS_CATEGORY and c not in NO_LAYER_CLASSES:
                 sig_nolayer[f"{f} ({c})"] += 1
     pats = defaultdict(list)
     for d in still:

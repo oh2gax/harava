@@ -6,6 +6,30 @@ are in `doc/whats_new.md` (shown under *✨ What's new* in the app).
 
 ---
 
+## [2026-11-20]
+
+Fieldwatch 1.1.44 (13 Nov) and 1.2.0 (19 Nov, versionCode 55), catalogs 104–114. The log and Sit
+export code (`LogReplay.kt`, `SitExport.kt`) and `LogStore.kt` are unchanged since 1.1.43.
+
+### Changed
+- `signature_classes.json` at catalog 114 (Fieldwatch 1.2.0): 332 names, 64 new, 3 renamed by
+  Fieldwatch and kept as retired (`Apple AirTags`, `Brilliant Frame`, `Even G1`).
+- `tools/update_fieldwatch_signatures.py` reads `dist/fieldwatch-signatures.rsi` (Radio Signature
+  Interchange, format `radio-signatures` 1: the same JSON with a `publisher`) and falls back to
+  `dist/fieldwatch-signatures-v2.json`. Class `OTHER` is not reported as lacking a layer.
+
+### Added
+- `FINDMY_SIGS`: the Find My signature under both names (`Apple AirTags`, and from catalog 114
+  `Find My (AirTag or other Apple)`); `build_devices()` used the old name alone. Simulated on the
+  data of 8–12 Nov with the signature renamed: the build of 12 Nov puts 151 Sit-only Find My radios
+  on Unidentified and loses `reclass` on 718 more; this build gives the same result as before.
+- Layer **Military** (class `MILITARY`, after `LAW_ENFORCEMENT` in `CLASS_PRIORITY`; `CAT` in
+  `common.js`). `NO_LAYER_CLASSES = {"OTHER"}`: Fieldwatch's class for a signature whose product
+  it does not know; such a radio stays Unidentified and keeps its signature name.
+- `SIG_LAYER`: Samsung TV, Google Cast, Vizio → TV & media; BTHome → Sensor.
+- Tests: 1 more (Find My under its new name), new cases in `test_classify`; 79 in all.
+- User guide 1.9 (layer table, signature names), README.
+
 ## [2026-11-12]
 
 From the data check of an 11 Nov drive (23 km): "travelled with you" marked 57 addresses, of which

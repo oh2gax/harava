@@ -440,7 +440,7 @@ class Layers(unittest.TestCase):
 
     def test_every_signature_class_has_a_layer(self):
         classes = set(H.SIG_CLASS.values()) | set(H.SIG_CLASS_OVERRIDE.values())
-        self.assertFalse(classes - set(H.CLASS_CATEGORY),
+        self.assertFalse(classes - set(H.CLASS_CATEGORY) - H.NO_LAYER_CLASSES,
                          "Fieldwatch has a new class: give it a layer in CLASS_CATEGORY and CLASS_PRIORITY")
         self.assertFalse(set(H.CLASS_CATEGORY) - set(H.CLASS_PRIORITY), "a class is missing from CLASS_PRIORITY")
 
@@ -475,6 +475,13 @@ class Layers(unittest.TestCase):
                 ("Ruuvi", "", "BLE", ("HOME", "Sensor")),
                 ("Meta Quest", "", "BLE", ("GLASSES", "Glasses & VR")),
                 ("Apple Device+Apple AirTags", "", "BLE", ("FINDER", "Tracker")),      # the watch list wins
+                # the names of catalog 114 (Fieldwatch 1.2.0), and its new classes
+                ("Apple Device+Find My (AirTag or other Apple)", "", "BLE", ("FINDER", "Tracker")),
+                ("Even Realities G1 / G2", "", "BLE", ("GLASSES", "Glasses & VR")),
+                ("Samsung TV", "", "BLE", ("HOME", "TV & media")),
+                ("BTHome", "", "BLE", ("HOME", "Sensor")),
+                ("Steiner M830 LRF binocular", "", "BLE", ("MILITARY", "Military")),
+                ("CHB", "", "BLE", ("", "Unidentified")),               # class OTHER: named, but no layer
                 ("", "Test-Net", "WIFI", ("ISP", "Network")),
                 ("", "", "BLE", ("", "Unidentified")),
                 ("A signature of next year", "", "BLE", ("", "Unidentified"))):
@@ -518,6 +525,23 @@ class Store(TempStore):
         findmy = self.device("02:00:00:00:00:04")        # Fieldwatch says AirTag; the message says Apple device
         self.assertEqual((findmy["category"], findmy["ident_id"], findmy["reclass"]),
                          ("Apple device", "findmy-apple-device", "Tracker"))
+
+    def test_find_my_under_its_new_name(self):
+        """Catalog 114 calls the signature "Find My (AirTag or other Apple)"; old logs keep "Apple AirTags"."""
+        new = "Find My (AirTag or other Apple)"
+        self.assertIn(new, H.FINDMY_SIGS)
+        self.assertEqual(H.SIG_CLASS[new], "FINDER")
+        H.import_bytes("log.csv", log_csv([
+            log_row(T0, "BLE", "02:00:00:00:00:0A", "", -80, "Apple Device+" + new, "4C", "121900" + KEY22 + "0100"),
+            log_row(T0, "BLE", "02:00:00:00:00:0B", "", -80, new, "4C", "121910" + KEY22 + "0100")]), None, 0, None)
+        phone, tag = self.device("02:00:00:00:00:0A"), self.device("02:00:00:00:00:0B")
+        self.assertEqual((phone["category"], phone["ident_id"], phone["reclass"]),
+                         ("Apple device", "findmy-apple-offline", "Tracker"))
+        self.assertEqual((tag["category"], tag["ident_id"], tag["tracker_mode"]), ("Tracker", "findmy-airtag", "separated"))
+        sit = self.SIT_HEAD + f"BLE,4A:00:00:00:00:6A,,2026-11-09T08:00:00.000Z,2026-11-09T08:00:30.000Z,3,-70,-90,{new},60.0,25.0\n"
+        H.import_bytes("fieldwatch-sit-test.csv", sit.encode(), None, 0, None)
+        only = self.device("4A:00:00:00:00:6A")
+        self.assertEqual((only["ident_id"], only["category"], only["reclass"]), ("findmy-unknown", "Apple device", "Tracker"))
 
     def test_a_real_tag_stays_a_tracker(self):
         H.import_bytes("log.csv", log_csv([log_row(T0, "BLE", "02:00:00:00:00:09", "", -80, "Apple AirTags", "4C",
@@ -1055,9 +1079,9 @@ class LocalExports(unittest.TestCase):
                 self.share("rows with the Ruuvi signature give a temperature",
                            lambda h: H.ruuvi_decode(H.mfg_payload(h["mfg"], h["raw"])),
                            [h for h in ble if "Ruuvi" in h["fleets"].split("+")], name)
-                self.share("rows with the Apple AirTags signature carry a Find My message",
+                self.share("rows with the Find My signature carry a Find My message",
                            lambda h: H.findmy_info(feats(h)),
-                           [h for h in ble if "Apple AirTags" in h["fleets"].split("+")], name)
+                           [h for h in ble if H.FINDMY_SIGS.intersection(h["fleets"].split("+"))], name)
 
 
 if __name__ == "__main__":
