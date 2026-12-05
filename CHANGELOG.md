@@ -6,6 +6,81 @@ are in `doc/whats_new.md` (shown under *✨ What's new* in the app).
 
 ---
 
+## [2026-12-05]
+
+Fieldwatch 1.2.1–1.2.5 (catalogs 119–141) and a snapshot with the days 13, 16, 24 and 29 Nov and 3 Dec.
+
+### Changed
+- `signature_classes.json` at catalog 141 (Fieldwatch 1.2.5): 465 names, 97 new, no new class. It now
+  has `ids`: signature name → its id in Fieldwatch's catalog (a retired name keeps its id).
+  `tools/update_fieldwatch_signatures.py` writes `ids` and reports a rename ("same id").
+- The Find My signature is found by its catalog id `fleet-airtag` (`_names_of()`, `FINDMY_SIGS`), with
+  the three names so far as a floor: `Apple AirTags` (to 113), `Find My (AirTag or other Apple)`
+  (114–135), `AirTag / Find My` (136 on, Fieldwatch 1.2.4). `is_findmy_sig()` also accepts a name the
+  table does not know when it has "AirTag" in it; `classify()`, `build_devices()` and `/api/ids` use it.
+- `SIG_LAYER`: Brother, Star Micronics, Kodak → Printer; ThermoPro, Onset → Sensor. A layer given to
+  one name also holds for the other names of the same catalog id.
+- `ids/harava_ids.json` 2026-12-05.1: 142 rules (85). New data rules by company number or service
+  (Garmin, CSRmesh, DULT, Find Hub, Eddystone, Fast Pair, SmartTag, HP, Sony, Sonos, Bose, Harman, Tuya,
+  MiBeacon, Midea, iRobot, Grundfos, Zebra, Logitech, Alexa, Danfoss, Assa Abloy, Salto, Bitwards,
+  Volkswagen, Meta, Aruba, Ruuvi, BLE MIDI, u-blox, Huawei, company number 0, Google), name rules
+  (Helvar ActiveAhead, Zaptec, EVBox, Vool, BYD, Kiho, Caterpillar, Rototilt, Kenwood dash cam,
+  Bontrager lights, Navee, Govee, TCL, LED strips, Lindab, room panels, Pokémon GO Plus, a development
+  kit's sample name), two Wi-Fi rules (`wifi-car`, `wifi-phone-hotspot`); wider `name-ensto-thermostat`,
+  `name-bed` and `name-audio`. On the snapshot (23,510 BLE addresses): Unidentified 1,766 → 1,258.
+- `travel_of()`: a moving run is keyed by `(collector, stop before, break index)`. `phone_stops()`
+  returns `breaks`: the moments after which the track has no point for `RUN_BREAK_MS` (30 min; on
+  the ten days the gaps outside a stop were 6–14 min on a walk and 188 and 590 min with Fieldwatch closed). The
+  duration of the from-a-stop rule is the longest span of sightings inside one unbroken stretch that
+  has a sighting on the road. Before, a device heard at 08:39–09:09 and 18:58–20:12 of one day got
+  `road 4.7 km 600 min`; it now gets `road 3.9 km 10 min`. Over the ten days of the snapshot, taken as
+  one range, two `road` tags go (one mesh device, sightings of different days in one run); nothing else changes.
+
+### Added
+- Rule field `override` (`identify()` returns it): the rule's layer replaces the layer of Fieldwatch's
+  signature (`reclass` keeps the old one), except on `WATCH_LAYERS` (Glasses & VR, Tracker,
+  Surveillance, Police / body cam, Drone, Hacking tool). Used by `garmin-dash-cam` and `name-tcl`.
+  The fields `override` and `company` are described in the rule file's `schema`.
+- `CSV_EXTRA`: the twelve columns Fieldwatch 1.2.4 adds to a log row (`mfg_hex`, `adv_sid`, `adv_type`,
+  `adv_data`, `adv_phy`, `adv_phy2`, `adv_connectable`, `adv_tx`, `adv_periodic`, `adv_elapsed_ns`,
+  `adv_record`, `adv_periodic_raw`). `parse_csv()` reads by header name, so they never broke an import (what Harava uses of them: second round below).
+- `other_export()`: an import with no radios tells when the file is a WiGLE CSV, GPX or GeoJSON export
+  (the Collection export is read: second round below).
+- Tests: 5 more (a 1.2.4 log row, exports without radios, the rules of December, a rule correcting a
+  layer, a break in the track) and wider Find My and header checks; 84 in all after this round.
+
+### Added (second round, the same day: the four proposals of the data check, asked by the user)
+- **Collection export** (`fieldwatch-sit-collection-*.jsonl`, Fieldwatch 1.2.4: `CollectionHealth.jsonl()`,
+  lines `{"radio": ble|wifi|gnss, "start", "end", "state", "reason"}`, only the stretches that were not
+  ordinary). `parse_collection()`, `_import_collection()` (an import of type `collection`, no hears),
+  table `collection`, `collection_spans()` (visible imports; the same stretch from two exports once),
+  `coll_text()` / `COLL_TEXT`. `/api/timeline` returns `collection`; `BT_GAP_PLUGIN` draws strips in
+  `afterDatasetsDraw`, `collNote()` writes the title note, the bar tooltip lists the reasons. Re-read,
+  delete and "my data only" snapshots handle the table. Fieldwatch counts a Bluetooth scan that
+  Android parked (dark screen) as running, so `bluetooth_gaps()` stays.
+- **The advertisement columns of a 1.2.4 log**: `adv_field()` packs what is used into `hears.adv`
+  (`c=1;tx=-4;x=1;cut=1;phy=Coded;phy2=2M;per=100`; "" when not told; CSV words and JSON-lines
+  booleans both read). A stored row gets it from a later export or a Re-read (`_FILL_TEXT`).
+  `adv_summary()` → device fields `connectable`, `tx_power` (`tx_from` scan | advert: the Tx Power AD
+  type 0x0A as fallback), `path_loss`, `within_m` (free-space distance of that loss: an upper limit),
+  `adv_ext`, `adv_cut`, `phy`. Panels: `airRows()`. CSV export: `connectable`, `tx_power`, `path_loss`,
+  `within_m`, `phy`.
+- **Rode along**: `travel_of()` adds `along` to a `road` result when log rows of at least `ALONG_RSSI`
+  (−70 dBm) lie `ALONG_MIN_M` (1 km) and `ALONG_MIN_S` (5 min) apart within one unbroken stretch of the
+  track. Device fields `along`, `along_km`, `along_min`, `along_rssi`; `travelTag()`, `travelPill()`,
+  `travelText()`; CSV columns. Sit rows are not used (a Sit row has one signal for the whole sitting).
+  On the snapshot: 6 rows on 2 of 10 days, 3 of them rows of a companion.
+- **Signature descriptions**: the update tool writes `notes` (Fieldwatch's `notes` per signature; a
+  retired name gets the text of its new name); `SIG_NOTES`; `/api/device` → `sig_notes`; `sigNotes()`.
+- **Download**: `GET /api/imports/<id>/original` (owner or admin, `application/octet-stream`, a safe file
+  name); `original_bytes()` shared with Re-read.
+- Schema: `hears.adv` (added to an older database at start, also on the v1 path) and table
+  `collection`; `SCHEMA_VERSION` stays 2 (nothing to convert).
+- Tests: 8 more (92 in all). User guide 1.10 (same day), Mobile guide 1.8.
+
+### Not changed
+- Fieldwatch's log defect (`LogStore.kt`, `private var index = 0`) is in 1.2.5 as it was in 1.1.43.
+
 ## [2026-11-20]
 
 Fieldwatch 1.1.44 (13 Nov) and 1.2.0 (19 Nov, versionCode 55), catalogs 104–114. The log and Sit

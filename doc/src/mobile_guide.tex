@@ -55,7 +55,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\itshape Harava Mobile app --- what your phone heard, in your pocket}
-\fancyhead[R]{\small\itshape Mobile app user guide, version 1.7 --- November 2026}
+\fancyhead[R]{\small\itshape Mobile app user guide, version 1.8 --- December 2026}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 \hypersetup{pdftitle={Harava Mobile app - User guide},pdfauthor={Otso Laakso, OH2GAX}}
@@ -83,7 +83,7 @@
 \begin{document}
 \thispagestyle{plain}
 \begin{center}
-{\small Harava project \quad$\cdot$\quad Mobile app user guide, version 1.7 \quad$\cdot$\quad 12 November 2026}\par\vspace{10pt}
+{\small Harava project \quad$\cdot$\quad Mobile app user guide, version 1.8 \quad$\cdot$\quad 5 December 2026}\par\vspace{10pt}
 {\LARGE\bfseries Harava Mobile app}\par\vspace{5pt}
 {\large\bfseries The map, the day, the watch list, every radio, the phone check and uploads ---\\ on your phone, one view at a time}\par\vspace{8pt}
 {\normalsize Otso Laakso (OH2GAX)}\par
@@ -220,7 +220,7 @@ The filter applies to the Map, the Day counts, the Watch list (except the layer 
 The Day view tells the whole day in numbers (Figure~\ref{fig:day}):
 \begin{itemize}[leftmargin=1.2em]
 \item \textbf{the counts} --- radios, hears, the hours with data, Wi-Fi and Bluetooth, how many Bluetooth radios are \emph{identified} (by Fieldwatch or Harava), trackers (and how many of them were separated from their owner), glasses \& VR, and the radios that were with you at two or more stops (with the number that only shared the road beside it);
-\item \textbf{Hears per 10 min} --- the bars are hears (Wi-Fi blue, Bluetooth green) and the line is radios heard for the first time that day. A spike of new radios is a new place or a crowd. In the menu, \ui{Day options} $\rightarrow$ \ui{Timeline shows} limits the graph to one layer, for example \emph{Glasses \& VR}: then you see exactly when such a radio was near. \textbf{Amber bands} mark where the phone had paused its Bluetooth scan (Wi-Fi rows but no Bluetooth rows for at least 3 minutes, usually because the screen was off): Bluetooth radios there were not heard. \ui{▨ Bluetooth paused} under the graph gives the total; tap a bar for the times. A \textbf{red band} and \ui{⚠ No log for \dots\ of the Sit} mark a stretch where a Sit heard new radios but the log has no rows: Fieldwatch lost that part of its log, and the radios heard there can be identified by name only (the User guide tells how to avoid it);
+\item \textbf{Hears per 10 min} --- the bars are hears (Wi-Fi blue, Bluetooth green) and the line is radios heard for the first time that day. A spike of new radios is a new place or a crowd. In the menu, \ui{Day options} $\rightarrow$ \ui{Timeline shows} limits the graph to one layer, for example \emph{Glasses \& VR}: then you see exactly when such a radio was near. \textbf{Amber bands} mark where the phone had paused its Bluetooth scan (Wi-Fi rows but no Bluetooth rows for at least 3 minutes, usually because the screen was off): Bluetooth radios there were not heard. \ui{▨ Bluetooth paused} under the graph gives the total; tap a bar for the times. When you have imported Fieldwatch's \emph{Collection} export of the Sit (Fieldwatch 1.2.4 on: \ui{Sit export}, \ui{Collection --- JSON lines}), short strips under the top edge show when Fieldwatch itself was not collecting (green Bluetooth, blue Wi-Fi, grey GPS), and the note \ui{Fieldwatch: not collecting \dots} gives the totals; tap a bar for the reasons. It cannot show the pauses of a dark screen: Android does not tell Fieldwatch of those. A \textbf{red band} and \ui{⚠ No log for \dots\ of the Sit} mark a stretch where a Sit heard new radios but the log has no rows: Fieldwatch lost that part of its log, and the radios heard there can be identified by name only (the User guide tells how to avoid it);
 \item \textbf{Device layers} --- how many radios of each layer; \emph{tap a layer} to list its radios in Devices;
 \item \textbf{Identified as} --- the ten most common identifications; \emph{tap one} to list those radios in Devices.
 \end{itemize}
@@ -246,9 +246,9 @@ Tap a row for the radio's page.
 
 \lead{Devices} (Figure~\ref{fig:dev}, left) lists every radio the filter leaves, 150 at a time (\ui{Show more} at the end). The box at the top searches the name, address, maker, signature, layer, \emph{Identified as} and company --- for example \texttt{hue}, \texttt{tracker} or the start of an address. \ui{Devices options} $\rightarrow$ \ui{Sort by}: \ui{Strongest}, \ui{Most hears}, \ui{Latest}, \ui{Name} or \ui{Layer}.
 
-\lead{Tags} on a row: \textbf{★} one of My devices; \textbf{N addr.} one device with many addresses; \textbf{separated} tracker; \textbf{at N stops} (it was with you at that many of your stops) or \textbf{same road} (beside you for minutes while you moved); \textbf{VR?}; \textbf{sit only}; a temperature for Ruuvi sensors.
+\lead{Tags} on a row: \textbf{★} one of My devices; \textbf{N addr.} one device with many addresses; \textbf{separated} tracker; \textbf{at N stops} (it was with you at that many of your stops), \textbf{rode along} (on the same road and close to you at points far apart: something in your own car or bag, or a fellow passenger in a bus) or \textbf{same road} (beside you for minutes while you moved); \textbf{VR?}; \textbf{sit only}; a temperature for Ruuvi sensors.
 
-\lead{A radio's page} (Figure~\ref{fig:dev}, middle and right) opens with a tap on a row, a card or a Watch list row. It shows the name and address, its layer and kind, how it was identified (\emph{Identified as}, company, Fieldwatch signatures, maker), how many addresses belong to the same device, the hears, first and last time, strongest and median signal, the places and how far apart they were, the raw advertisement and the days it was heard. Below them:
+\lead{A radio's page} (Figure~\ref{fig:dev}, middle and right) opens with a tap on a row, a card or a Watch list row. It shows the name and address, its layer and kind, how it was identified (\emph{Identified as}, company, Fieldwatch signatures, maker), how many addresses belong to the same device, the hears, first and last time, strongest and median signal, the places and how far apart they were, the raw advertisement and the days it was heard. Under \emph{Signatures} is Fieldwatch's own description of each signature. From logs of Fieldwatch 1.2.4 or newer the page also tells whether the radio is \emph{Connectable} (yes: a device; no: a beacon, a tag or a sensor that only broadcasts), its \emph{Tx power} with an upper limit of how far it was when heard best, and how it advertises. Below them:
 \begin{itemize}[leftmargin=1.2em]
 \item \ui{Show on map} --- back to the map, zoomed to the radio, with its card open;
 \item \ui{＋ My device} (Analyze permission) --- marks the radio as yours, with a label you type. A Bluetooth radio with a name is matched by its name (its address changes); others by their address. A Bluetooth device \emph{without} a name that travelled with you and was very close all the way (the \emph{Travelled} row says so) is saved as \emph{Always with me} on its layer: that marks everything on the layer that behaves like this, on every day --- your watch under all its addresses, but also a passenger's phone of the same kind. From then on \ui{Hide my devices} leaves it out, and the Phone check never counts it;
@@ -306,7 +306,7 @@ The phone that ran Fieldwatch can send its exports to Harava straight away (Anal
 \end{enumerate}
 You can choose every export you have at once: Fieldwatch's log export always contains everything still on the phone, and Harava keeps every hear only once per phone.\par\smallskip
 \textbf{Coverage} draws every import as a bar over time (blue log, green Sit, violet KML, grey switched off); tap one to analyse its days.\par\smallskip
-\textbf{Imported files}: the switch takes a file in or out of the analysis; \ui{Re-read} reads the kept original again; \ui{Delete} removes it (rows another file also has stay). Under each of your own files, \emph{Private} / \emph{Shared with all users} chooses who else sees it (chosen users on the full site).
+\textbf{Imported files}: the switch takes a file in or out of the analysis; \ui{Re-read} reads the kept original again; \ui{Download} gives you the original file back; \ui{Delete} removes it (rows another file also has stay). Under each of your own files, \emph{Private} / \emph{Shared with all users} chooses who else sees it (chosen users on the full site).
 \end{minipage}
 \caption{Imports: the phone, the upload, and the coverage of every import.}\label{fig:imp}
 \end{figure}

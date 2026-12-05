@@ -43,7 +43,7 @@
 \pagestyle{fancy}
 \fancyhf{}
 \fancyhead[L]{\small\itshape Harava --- what your phone heard, raked together}
-\fancyhead[R]{\small\itshape User guide, version 1.9 --- November 2026}
+\fancyhead[R]{\small\itshape User guide, version 1.10 --- December 2026}
 \fancyfoot[C]{\small\thepage}
 \renewcommand{\headrulewidth}{0.3pt}
 \hypersetup{pdftitle={Harava - User guide},pdfauthor={Otso Laakso, OH2GAX}}
@@ -64,7 +64,7 @@
 \begin{document}
 \thispagestyle{plain}
 \begin{center}
-{\small Harava project \quad$\cdot$\quad User guide, version 1.9 \quad$\cdot$\quad 20 November 2026}\par\vspace{10pt}
+{\small Harava project \quad$\cdot$\quad User guide, version 1.10 \quad$\cdot$\quad 5 December 2026}\par\vspace{10pt}
 {\LARGE\bfseries Harava}\par\vspace{5pt}
 {\large\bfseries How to collect with Fieldwatch and read what your phone heard:\\ import, map, devices, layers and the classroom phone check}\par\vspace{8pt}
 {\normalsize Otso Laakso (OH2GAX)}\par
@@ -92,7 +92,7 @@ Section~\ref{sec:collect} tells how to collect with Fieldwatch so that nothing i
 \subsection{What Fieldwatch hears}
 Every Wi-Fi access point sends a short \emph{beacon} about ten times a second, with its address (BSSID) and usually its network name (SSID). Every Bluetooth~LE gadget that wants to be found sends \emph{advertisements}: its address, sometimes a name, a company number and a few bytes of data. Fieldwatch on your phone picks these up and writes down, for each one, \emph{what} was heard (address, name, signal strength, the raw bytes) and \emph{where your phone was} at that moment (GPS).
 
-\lead{Signatures.} Fieldwatch compares every radio with its catalog of about 330 \emph{signatures}: patterns in the address, the name, the company number or the data that point to a kind of device --- \emph{Find My (AirTag or other Apple)}, \emph{Ray-Ban / Meta glasses}, \emph{Tesla}, \emph{Flock Safety Cameras}, \emph{Ruuvi}, and so on. A signature is a pattern match, not an identity: it says ``this looks like an AirTag'', not whose AirTag it is.
+\lead{Signatures.} Fieldwatch compares every radio with its catalog of about 460 \emph{signatures}: patterns in the address, the name, the company number or the data that point to a kind of device --- \emph{AirTag / Find My}, \emph{Ray-Ban / Meta glasses}, \emph{Tesla}, \emph{Flock Safety Cameras}, \emph{Ruuvi}, and so on. A signature is a pattern match, not an identity: it says ``this looks like an AirTag'', not whose AirTag it is.
 
 \lead{Random addresses.} Phones, PCs and earbuds change their Bluetooth address every few minutes to protect their owners' privacy. One phone can therefore appear as many radios during a day. Such addresses carry the flag \texttt{RAND}.
 
@@ -143,11 +143,12 @@ Gives Harava & the timeline, the path, the signal chart, the Phone check & the c
 \item \ui{Reports $\rightarrow$ Log export}, format \ui{Log file --- CSV} (JSON lines also works);
 \item \ui{Reports $\rightarrow$ Sit export} for the sit, format \ui{Log file --- CSV} (or JSON lines).
 \end{enumerate}
+From Fieldwatch 1.2.3 an export can be limited to some signatures: for Harava always choose \ui{All signatures}. From 1.2.4 a log row has twelve more columns at its end; Harava reads from them whether a radio accepts connections and its transmit power (the \ui{Selected radio} panel, Section~\ref{sec:selected}). From 1.2.4 there is also a third export worth taking: \ui{Sit export}, format \ui{Collection --- JSON lines}. It has no radios. It lists the stretches of the Sit when Fieldwatch was \emph{not} collecting on Bluetooth, Wi-Fi or GPS, with the reason, and Harava draws them on the timeline. When everything ran normally, Fieldwatch has nothing to export. The exports \emph{WiGLE CSV} and \emph{GPX} hold nothing that Harava reads; if you import one, Harava tells which export it is.
 Share or save the files and copy them into the \texttt{data} folder of the Harava project on your computer (sub-folders are fine, e.g.\ \texttt{data\textbackslash kml}). KML exports can be imported too, but CSV carries more. The \texttt{data} folder is never committed to git: your exports contain real addresses and your locations.
 
 \warnbox{Why both?}{The Fieldwatch log writes at most 16 rows per scan and writes a radio again only at every 25th hear. In a crowded place --- a classroom, a shopping centre, a busy street --- a gadget that is heard for only a few seconds can be left out of the log altogether. The Sit keeps every radio. With both, Harava shows the timeline from the log \emph{and} marks the radios that only the Sit caught (\ui{sit only}).}
 
-\warnbox{Fieldwatch can lose a part of its log.}{Fieldwatch 1.1.43 keeps its log in parts and forgets, each time the app starts, which part it was writing. Once the first part is full, every start deletes the part that holds the session before it --- also when the app restarts in the middle of a Sit. On 12 November the author lost 39 minutes of the log that way. Until Fieldwatch mends this: set \ui{Settings $\rightarrow$ Rotate at} to 4096\,KB, export and import the log after every session, and then clear it in Fieldwatch (\ui{Reports $\rightarrow$ Reset / clear log}), so that its first part never fills. The Sit is not affected; Harava tells you when the log has such a hole (Section~\ref{sec:timeline}).}
+\warnbox{Fieldwatch can lose a part of its log.}{Fieldwatch (1.1.43, and still 1.2.5 of December 2026) keeps its log in parts and forgets, each time the app starts, which part it was writing. Once the first part is full, every start deletes the part that holds the session before it --- also when the app restarts in the middle of a Sit. On 12 November the author lost 39 minutes of the log that way. Until Fieldwatch mends this: set \ui{Settings $\rightarrow$ Rotate at} to 4096\,KB, export and import the log after every session, and then clear it in Fieldwatch (\ui{Reports $\rightarrow$ Reset / clear log}), so that its first part never fills. The Sit is not affected; Harava tells you when the log has such a hole (Section~\ref{sec:timeline}).}
 
 \warnbox{Keep the screen on for Bluetooth.}{When the phone's screen goes dark, many phones --- Samsung above all --- \emph{park the Bluetooth scan}, while Wi-Fi scanning goes on. A Sit does not help: it is the same scan. In the author's logs of 8--9 November Bluetooth was paused for 70--80\,\% of the time, because the screen was switched off while Fieldwatch ran. For a walk, a drive or a Sit where Bluetooth matters, keep Fieldwatch in front with its \ui{Keep screen on} setting (dim the screen, carry a power bank), and give Fieldwatch \ui{Allow background usage} and \ui{Unrestricted} battery. Harava shows on the timeline where Bluetooth was paused (Section~\ref{sec:timeline}).}
 
@@ -252,7 +253,7 @@ The very same file a second time is skipped, even under another name.
 
 \lead{The coverage bars} show each import over time: blue a log, green a Sit, violet a KML, grey a file switched off, striped one that brought nothing new. Click a bar to analyse exactly its days.
 
-\lead{Use, Re-read, Delete.} The \ui{Use} switch leaves a file out without deleting it. \ui{Re-read} reads the original file again --- Harava keeps a compressed copy of every upload --- when a new version of Harava reads more from it. \ui{Delete} removes the import; rows that another import also contains stay. Radios marked \emph{Mine} in a Sit export are added to your My devices (Section~\ref{sec:mine}).
+\lead{Use, Re-read, Delete.} The \ui{Use} switch leaves a file out without deleting it. \ui{Re-read} reads the original file again --- Harava keeps a compressed copy of every upload --- when a new version of Harava reads more from it (for example the connectable and Tx power columns of a log made with Fieldwatch 1.2.4 or newer, imported before 5 December 2026). \ui{Download} gives you that original file back as it was imported; it is offered to the file's owner and to admins. \ui{Delete} removes the import; rows that another import also contains stay. Radios marked \emph{Mine} in a Sit export are added to your My devices (Section~\ref{sec:mine}).
 
 \lead{Several days at once.} Under \ui{Day}, \ui{Until} chooses the last day of a range (Figure~\ref{fig:whose}): the map, the timeline, the lists and the counts then cover all those days, from every file and without duplicates. \ui{◀}~\ui{▶} move the whole range.
 
@@ -307,9 +308,11 @@ The bars count the hears in each 10-minute step (each hour or day when you look 
 
 \lead{No log.} A red band, and \ui{⚠ No log for \dots\ of the Sit} in the title, mark a stretch where a Sit kept hearing new radios but the log has no rows at all: that part of the log is missing (Section~\ref{sec:collect}). The radios heard there are known from the Sit alone. A Sit export has no advertisement data, so Harava can identify them only by name or by Fieldwatch's own signature: their panel says \emph{Heard only in a Sit: no advertisement to read}, and a Find My radio among them cannot be told to be a tag or a phone. Hover over the note for the times and the number of radios.
 
+\lead{What Fieldwatch says itself.} When you have imported the \emph{Collection} export of a Sit (Section~\ref{sec:collect}), short strips under the top edge of the graph mark the stretches when Fieldwatch was not collecting: green for Bluetooth, blue for Wi-Fi, grey for GPS. The title reads \ui{Fieldwatch: not collecting Bluetooth 10 min, Wi-Fi 17 min}; hover over it, or over a bar, for the times and the reasons: \emph{switched off on the phone}, \emph{location was switched off}, \emph{Android refused the scans} (Android limits how often an app may scan Wi-Fi), \emph{no position fix}, \emph{Fieldwatch was not scanning}, or \emph{no record: Fieldwatch was not running}. One thing it cannot tell: the Bluetooth pauses of a dark screen. Android parks that scan without telling Fieldwatch, so to Fieldwatch it still runs. The amber bands, which Harava works out from the data, stay the way to see those.
+
 \fig{g_timeline_bt.jpg}{0.95}{8 November 2026 with the Bluetooth pauses: the screen was switched off most of the day while Fieldwatch ran, and Bluetooth was paused for 80\,\% of the logged time --- only the narrow gaps between the bands had Bluetooth.}
 
-\subsection{The selected radio}
+\subsection{The selected radio}\label{sec:selected}
 \begin{figure}[H]\centering
 \begin{minipage}[c]{0.63\textwidth}\centering\includegraphics[width=\textwidth]{guide_img/g_selected.jpg}\end{minipage}\hfill
 \begin{minipage}[c]{0.34\textwidth}\centering\includegraphics[width=\textwidth]{guide_img/g_detail.jpg}\end{minipage}
@@ -324,13 +327,16 @@ Clicking a pin (or a row of the Devices page) opens the \textbf{Selected radio} 
 Field & What it tells\\
 \midrule
 Name, address & the advertised name and the MAC address; \emph{(hidden network)} for a Wi-Fi without a name\\
-Pills & the layer, the radio (Wi-Fi band or Bluetooth LE), and how it travelled: \emph{at N stops with you} or \emph{same road}\\
-Signatures, vendor & the Fieldwatch signatures that matched, and the maker of the address block\\
+Pills & the layer, the radio (Wi-Fi band or Bluetooth LE), and how it travelled: \emph{at N stops with you}, \emph{rode along} or \emph{same road}\\
+Signatures, vendor & the Fieldwatch signatures that matched, each with Fieldwatch's own description of it from its catalog (the first sentence; \ui{more} opens the rest), and the maker of the address block\\
 Tracker mode & \emph{separated} (away from its owner) or \emph{near owner}, read from the raw data; for Find My also the battery, in the note\\
 Sensor & a Ruuvi tag's temperature, humidity, pressure and battery\\
 Hears & how many times it was written down; with a Sit, also the log rows and the Sit hits\\
 First / last & the first and last time heard (in the chosen range)\\
 RSSI max / med & the strongest and the typical signal; \emph{Sit RSSI} gives the sit's weakest \dots\ strongest\\
+Connectable & \emph{yes}: the radio accepts connections, so it is a device; \emph{no}: it only broadcasts --- a beacon, a tag or a sensor. From logs of Fieldwatch 1.2.4 or newer\\
+Tx power & the transmit power the radio tells, and the loss on the way when it was heard best. \emph{Within about 40\,m} is an upper limit: so far in free air; walls, bodies and a car's shell bring it nearer (a phone in your own car can read \emph{within 40\,m})\\
+Advertising & \emph{extended}, \emph{LE Coded (long range)}, or \emph{cut short} when Fieldwatch got only a part of the advertisement\\
 Places, spread & in how many places (about 200\,m apart) and over what distance it was heard\\
 Travelled & only for a radio that travelled: at how many of your stops and how far apart, with the times of those stops; or for how long it was beside you while you moved (Section~\ref{sec:reading})\\
 Identified as & what Harava's own database says the radio is, with a confidence pill (Section~\ref{sec:ids})\\
@@ -445,14 +451,14 @@ Fieldwatch's signatures name only part of what it hears. On 8 November it left 1
 
 \fig{g_ids.jpg}{1.0}{The \ui{Identification} page for 8 November: the counts at the top, the patterns that are still unknown, and the rules with how many radios each matched.}
 
-\lead{Keeping up with Fieldwatch.} Fieldwatch gets new versions often, with new signatures and sometimes a changed log. The line \emph{Fieldwatch signature table} at the top of the page tells which catalog of Fieldwatch Harava's layers come from. If your data has a signature name that the table does not know, an amber warning names it: Fieldwatch on the phone is then newer than Harava's table, and such radios show as \emph{Unidentified} until the table is refreshed (\texttt{python tools/update\_fieldwatch\_signatures.py}, then deploy; \texttt{-{}-check} only tells what is different).
+\lead{Keeping up with Fieldwatch.} Fieldwatch gets new versions often, with new signatures and sometimes a changed log. The line \emph{Fieldwatch signature table} at the top of the page tells which catalog of Fieldwatch Harava's layers come from. If your data has a signature name that the table does not know, an amber warning names it: Fieldwatch on the phone is then newer than Harava's table, and such radios show as \emph{Unidentified} until the table is refreshed (\texttt{python tools/update\_fieldwatch\_signatures.py}, then deploy; \texttt{-{}-check} only tells what is different). Fieldwatch sometimes only renames a signature: its Find My signature had three names in three weeks. A renamed signature keeps its id in the catalog, and Harava follows the id, so old logs under the old name and new logs under the new one read the same.
 
 \lead{What it reads.} A Bluetooth radio advertises a few short pieces of data: a company number, service numbers, and data in a known format. Harava compares them with two files in the \texttt{ids} folder:
 \begin{itemize}[leftmargin=1.2em]
 \item \texttt{bt\_assigned\_numbers.json} --- the official Bluetooth SIG lists: 4,065 company numbers and 819 service numbers. \texttt{python tools/update\_bt\_numbers.py} downloads the newest lists.
 \item \texttt{harava\_ids.json} --- Harava's own rules, for example \emph{Bluetooth Mesh device, not set up}, \emph{AirPods}, \emph{iPhone / iPad / Mac}, \emph{Samsung Galaxy phone}, \emph{Windows PC}, \emph{Oral-B toothbrush}. The first rule that matches wins.
 \end{itemize}
-A radio that Fieldwatch left \emph{Unidentified} moves to the layer the rule gives, e.g.\ \emph{Home \& IoT} for a mesh light. \emph{Identified as} and \emph{Company / vendor} show the result on the Devices page and in the Selected radio panel. A grey name with \textbf{?} is a weak guess: ``some Apple device'' says only who made it. Two results name what was sent and not the device. \emph{iBeacon (beacon of any maker)}: the iBeacon format starts with Apple's company number whoever made the beacon --- shop beacons, door readers and some cars send it --- so Harava no longer calls such a radio an Apple device. \emph{No data in the advertisement}: the radio sent only its flags or its transmit power, so there is nothing to read; it stays \emph{Unidentified}, and the Workbench keeps it on its \ui{No data} tab.
+A radio that Fieldwatch left \emph{Unidentified} moves to the layer the rule gives, e.g.\ \emph{Home \& IoT} for a mesh light. A few rules are marked to win over the signature, where the signature files a product wrongly: a Garmin dash cam goes to \emph{Vehicle} although the signature knows Garmin as a maker of watches. Such a radio reads \emph{layer by Harava} after its signature. No rule takes a radio off a watch-list layer: a tracker stays a tracker. \emph{Identified as} and \emph{Company / vendor} show the result on the Devices page and in the Selected radio panel. A grey name with \textbf{?} is a weak guess: ``some Apple device'' says only who made it. Two results name what was sent and not the device. \emph{iBeacon (beacon of any maker)}: the iBeacon format starts with Apple's company number whoever made the beacon --- shop beacons, door readers and some cars send it --- so Harava no longer calls such a radio an Apple device. \emph{No data in the advertisement}: the radio sent only its flags or its transmit power, so there is nothing to read; it stays \emph{Unidentified}, and the Workbench keeps it on its \ui{No data} tab.
 
 \lead{One device, many addresses.} Phones, PCs and many smart-home devices change their Bluetooth address every few minutes. Sometimes the data still proves that addresses belong together: a Bluetooth Mesh device sends its own device number in every advert. Harava then puts them in one group. An Android phone or watch gives itself away in another way: it changes its address about every nine minutes, but the Google advertisement it sends stays the same over several changes, and one form of it carries four characters that stay for about a day. Harava joins the addresses that send the same advertisement, or the same four characters; in the panel the group reads \emph{same Google advertisement} or \emph{Google day code}. (Google does not document these advertisements. The day code is what four days of data showed: 270 codes, and never two different advertisements with one code at the same moment.) A service number that a maker uses in all its products is not enough on its own (Ruuvi tags, Windows PCs and Galaxy Buds each share one), so such addresses are joined only when they also tell the same name --- and only when the addresses are of the kind that changes. Twenty rental scooters that all call themselves ``Scooter1'' have twenty fixed addresses, and stay twenty scooters. With \ui{Group same device} on (in Filter), a group is one row with an \textbf{N addr.} tag; its pin is the loudest address, and the hears are added up.
 
@@ -518,7 +524,8 @@ The data, the CSV export and the database are not changed, and \ui{Add} in My de
 \lead{Travelled.} Harava cuts your phone's own track into \emph{stops} (the phone stayed within 150\,m for at least five minutes) and movement, and then asks of every device where it was heard. There are two answers worth a tag:
 \begin{itemize}
 \item \textbf{at N stops} (amber) --- heard at two or more of your stops that are at least 500\,m apart. It was with you at both: it went with you, or it followed you. This is the strong sign. The panel lists the stops by their times.
-\item \textbf{same road} (grey) --- heard for at least two minutes while you moved at least a kilometre, but never at two stops. In traffic this is normal: the car in front, a bus on the same motorway. It becomes interesting only if the same device shows up on another trip.
+\item \textbf{rode along} (amber, dashed) --- on the same road \emph{and} close: heard at $-70$\dBm\ or stronger at points of your way at least a kilometre and five minutes apart, with no break in your own track between them. Other traffic is heard through two car bodies and stays weak. What rides in your own car, bag or pocket --- a passenger's phone, a device left in the car --- is strong all the way. In a bus or a train it is a fellow passenger. The panel reads \emph{Rode along: close to you ($-64$\dBm\ at best) for 16 min over 4 km}. Only log rows count here, because a log row has the signal and the place of one moment.
+\item \textbf{same road} (grey) --- heard for at least two minutes while you moved at least a kilometre, but never at two stops. In traffic this is normal: the car in front, a bus on the same motorway. It becomes interesting only if the same device shows up on another trip. A stretch of road ends where your own track has no point for half an hour (Fieldwatch was closed): a device heard in the morning and again in the evening was not on the same road all day.
 \end{itemize}
 A radio you only passed gets no tag, however far apart the two sightings were: at 100\,km/h half a kilometre takes 18 seconds. The addresses of one device are judged together, so a phone or a watch that changed its address five times on the way is one device that travelled, not five that did not.
 
@@ -534,7 +541,7 @@ On 8 November two radios were \emph{at stops}: a D-Link 4G router (about $-70$\d
 
 \lead{Trackers.} An AirTag or other tag \emph{near its owner} is normal: every Apple user carries some. A tag \emph{separated} from its owner and heard in several places along your way, over a long time, deserves a closer look. Fieldwatch and Harava read the mode from the raw data: for Apple Find My a full-key frame means separated; for Google Find Hub and DULT a flag byte tells it. Signals from one tag change address too, so look at the pattern, not at one address.
 
-\lead{An ``AirTag'' is usually an iPhone.} Every device of Apple's Find My network sends the same kind of message: AirTags, but also iPhones, iPads and Macs (so that they can be found), AirPods, and other makers' Find My items. Fieldwatch's signature for it --- \emph{Apple AirTags} up to Fieldwatch 1.1.44, \emph{Find My (AirTag or other Apple)} from 1.2.0 --- matches the message itself, so most of its ``AirTags'' are phones and computers --- in the author's data of 8--10 November, 320 of 352. One byte of the message tells the kind of device, and Harava reads it:
+\lead{An ``AirTag'' is usually an iPhone.} Every device of Apple's Find My network sends the same kind of message: AirTags, but also iPhones, iPads and Macs (so that they can be found), AirPods, and other makers' Find My items. Fieldwatch's signature for it --- \emph{Apple AirTags} up to Fieldwatch 1.1.44, \emph{Find My (AirTag or other Apple)} from 1.2.0, \emph{AirTag / Find My} from 1.2.4 --- matches the message itself, so most of its ``AirTags'' are phones and computers --- in the author's data of 8--10 November, 320 of 352. One byte of the message tells the kind of device, and Harava reads it:
 \begin{itemize}[leftmargin=1.2em]
 \item \textbf{Apple device (Find My)} and \textbf{Apple device, offline (Find My)} --- an iPhone, iPad or Mac; moved to the \emph{Apple device} layer. \emph{Offline} is the full-key message of a device without a network connection (asleep, switched off or lost);
 \item \textbf{AirPods or Beats (Find My)} --- moved to the \emph{Audio} layer;

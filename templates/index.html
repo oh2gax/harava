@@ -245,7 +245,7 @@
     <div class="view" id="view-imports">
         <div class="page">
             <div class="page-head">
-                <h2>Imports</h2><span class="sub">Fieldwatch log and Sit exports: CSV, JSON lines (.jsonl), KML, or a .zip of them</span><span class="grow"></span>
+                <h2>Imports</h2><span class="sub">Fieldwatch log and Sit exports: CSV, JSON lines (.jsonl), KML, the Collection export, or a .zip of them</span><span class="grow"></span>
                 <span class="needs-analyze imp-phone" title="The phone that recorded the files you import now. Rows are merged per phone: two phones hearing the same radio stay two observations.">Phone <select id="impPhone"></select>
                     <button class="btn ghost" onclick="newPhone()" title="Add a phone">＋</button></span>
                 <button class="btn needs-analyze" id="scanBtn" onclick="scanFolder()" title="{{ watch_folder }}">🔄 Scan folder</button>
@@ -256,7 +256,7 @@
             </div>
             <div class="results" id="impResults"></div>
             <div class="cov-card" id="impCovCard" hidden>
-                <div class="cov-head"><b>Coverage</b> <span class="sub">every import as a bar over time · click one to analyse its time · <span class="cov-key"><i class="t-log"></i>log <i class="t-sit"></i>Sit <i class="t-kml"></i>KML <i class="t-off"></i>off</span></span></div>
+                <div class="cov-head"><b>Coverage</b> <span class="sub">every import as a bar over time · click one to analyse its time · <span class="cov-key"><i class="t-log"></i>log <i class="t-sit"></i>Sit <i class="t-kml"></i>KML <i class="t-coll"></i>Collection <i class="t-off"></i>off</span></span></div>
                 <div class="cov" id="impCov"></div>
             </div>
             <table class="grid">

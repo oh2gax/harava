@@ -108,21 +108,38 @@ function logHoleNote(tl) {
     const tip = `${LOG_HOLE_TITLE}\n\n` + g.map(x => `${fmtTime(x.from).slice(0, 5)}–${fmtTime(x.to).slice(0, 5)}: ${x.sit} radios first heard${x.phone ? ' (' + x.phone + ')' : ''}`).join('\n');
     return `<span class="log-hole-note" title="${esc(tip)}">⚠ No log for ${fmtDur(ms)} of the Sit (${n} radios)</span>`;
 }
+// What Fieldwatch's own Collection export tells (/api/timeline → collection): the stretches when a radio
+// was not collecting, with Fieldwatch's reason. It cannot tell the screen-off Bluetooth pauses above:
+// Android parks that scan silently, and to Fieldwatch it still looks like running.
+const COLL_TITLE = "From Fieldwatch's Collection export (Reports, Sit export, Collection): the stretches of the Sit when a radio " +
+    'was not collecting, and why. Nothing could be heard on that radio then. It does not show the Bluetooth pauses of a dark screen: ' +
+    'Android parks that scan without telling Fieldwatch (the amber bands show those).';
+const hm5 = ms => fmtTime(ms).slice(0, 5);
+function collLine(c) { return `${c.name} ${hm5(c.from)}–${hm5(c.to)}: ${c.text}${c.phone ? ' (' + c.phone + ')' : ''}`; }
+function collNote(tl) {
+    const c = (tl && tl.collection) || [];
+    if (!c.length) return '';
+    const sum = {};
+    for (const x of c) sum[x.name] = (sum[x.name] || 0) + (x.to - x.from);
+    const txt = Object.entries(sum).map(([n, ms]) => `${n} ${fmtDur(ms)}`).join(', ');
+    return `<span class="coll-note" title="${esc(COLL_TITLE + '\n\n' + c.map(collLine).join('\n'))}">⏹ Fieldwatch: not collecting ${esc(txt)}</span>`;
+}
 function btGapsIn(tl, t0, t1) { return ((tl && tl.bt_gaps) || []).filter(g => g.to > t0 && g.from < t1); }
 function btGapFooter(tl, binIndex) {
     const b = tl && tl.bins[binIndex];
     if (!b) return '';
     const holes = (tl.log_holes || []).filter(g => g.to > b.t && g.from < b.t + tl.bin_ms).map(g =>
         `No log ${fmtTime(g.from).slice(0, 5)}–${fmtTime(g.to).slice(0, 5)}: from the Sit alone${g.phone ? ' (' + g.phone + ')' : ''}`);
+    const coll = (tl.collection || []).filter(c => c.to > b.t && c.from < b.t + tl.bin_ms).map(collLine);
     return btGapsIn(tl, b.t, b.t + tl.bin_ms).map(g =>
-        `Bluetooth paused ${fmtTime(g.from).slice(0, 5)}–${fmtTime(g.to).slice(0, 5)}${g.phone ? ' (' + g.phone + ')' : ''}`).concat(holes).join('\n');
+        `Bluetooth paused ${fmtTime(g.from).slice(0, 5)}–${fmtTime(g.to).slice(0, 5)}${g.phone ? ' (' + g.phone + ')' : ''}`).concat(holes, coll).join('\n');
 }
 // Chart.js plugin: shades the stretches under the bars. Options: plugins.btGaps = { tl, color }.
 const BT_GAP_PLUGIN = {
     id: 'btGaps',
     beforeDatasetsDraw(chart, args, opts) {
         const tl = opts && opts.tl;
-        if (!tl || !tl.bins || !tl.bins.length || !((tl.bt_gaps || []).length + (tl.log_holes || []).length)) return;
+        if (!tl || !tl.bins || !tl.bins.length || !((tl.bt_gaps || []).length + (tl.log_holes || []).length + (tl.collection || []).length)) return;
         const x = chart.scales.x, area = chart.chartArea, ctx = chart.ctx;
         const t0 = tl.bins[0].t, t1 = tl.bins[tl.bins.length - 1].t + tl.bin_ms;
         const px = t => x.left + (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * (x.right - x.left);
@@ -137,6 +154,24 @@ const BT_GAP_PLUGIN = {
         };
         for (const g of tl.bt_gaps || []) band(g, opts.color || '#f59e0b');
         for (const g of tl.log_holes || []) band(g, opts.holeColor || '#ef4444');   // no log at all: red
+        ctx.restore();
+    },
+    // Fieldwatch's own account (Collection export): strips under the top edge, over the bars, one row
+    // per radio (Bluetooth, Wi-Fi, GPS), each with a dark outline so that a short one is still seen.
+    afterDatasetsDraw(chart, args, opts) {
+        const tl = opts && opts.tl, coll = (tl && tl.collection) || [];
+        if (!tl || !tl.bins || !tl.bins.length || !coll.length) return;
+        const x = chart.scales.x, area = chart.chartArea, ctx = chart.ctx;
+        const t0 = tl.bins[0].t, t1 = tl.bins[tl.bins.length - 1].t + tl.bin_ms;
+        const px = t => x.left + (Math.min(Math.max(t, t0), t1) - t0) / (t1 - t0) * (x.right - x.left);
+        const row = { ble: 0, wifi: 1, gnss: 2 }, tint = { ble: '#15803d', wifi: '#1d4ed8', gnss: '#475569' };
+        ctx.save();
+        for (const c of coll) {
+            if (c.to <= t0 || c.from >= t1) continue;
+            const a = px(c.from), w = Math.max(px(c.to) - a, 3), y = area.top + 5 + 5 * (row[c.radio] ?? 2);
+            ctx.fillStyle = '#fff'; ctx.fillRect(a - 1, y - 1, w + 2, 6);
+            ctx.fillStyle = tint[c.radio] || '#475569'; ctx.fillRect(a, y, w, 4);
+        }
         ctx.restore();
     },
 };
@@ -182,22 +217,58 @@ function groupSame(list) {
 // A radio's own page is built from that address alone. What is judged across all radios (which addresses
 // are one device, and how that device travelled along the phone's whole track) comes from the list.
 function carryAcross(d, base) {
-    for (const k of ['group', 'group_size', 'group_name', 'group_spread_m', 'travel', 'travelled', 'travel_stops', 'travel_km', 'travel_min', 'travel_at', 'companion']) d[k] = base[k];
+    for (const k of ['group', 'group_size', 'group_name', 'group_spread_m', 'travel', 'travelled', 'travel_stops', 'travel_km', 'travel_min', 'travel_at', 'along', 'along_km', 'along_min', 'along_rssi', 'companion']) d[k] = base[k];
+}
+
+// Fieldwatch's own description of each signature of a radio (/api/device → sig_notes; the catalog's words).
+// The first sentence shows; a longer description opens with a click.
+function sigNotes(d) {
+    return (d.sig_notes || []).map(([n, t]) => {
+        const m = /^(.{20,}?[.!?])\s+(\S.*)$/s.exec(t);
+        return m ? `<details class="sig-note"><summary><b>${esc(n)}</b> ${esc(m[1])} <i>more</i></summary>${esc(m[2])}</details>`
+            : `<div class="sig-note"><b>${esc(n)}</b> ${esc(t)}</div>`;
+    }).join('');
+}
+// How the radio advertises (Fieldwatch 1.2.4 on): rows [label, html] for the panels.
+function airRows(d) {
+    const out = [];
+    if (d.connectable) out.push(['Connectable', d.connectable === 'yes'
+        ? 'yes <small class="air-sub">it accepts connections: a device, not a bare beacon</small>'
+        : 'no <small class="air-sub">it only broadcasts: a beacon, a tag or a sensor</small>']);
+    if (d.tx_power != null) {
+        const near = d.within_m != null ? ` · loss ${d.path_loss} dB at its strongest: within about ${d.within_m} m` : '';
+        out.push(['Tx power', `<span title="The transmit power the device ${d.tx_from === 'scan' ? 'reported to the phone\'s radio' : 'writes in its advertisement'}. Tx power minus the strongest signal is the loss on the way. In free air that loss stands for the distance shown. Walls, bodies and a car's shell only add loss, so the radio was at most about that far when it was heard best: an upper limit, not a distance.">${d.tx_power} dBm${near}</span>`]);
+    }
+    const how = [d.adv_ext ? 'extended' : '', d.phy ? 'LE ' + esc(d.phy) + (/coded/i.test(d.phy) ? ' (long range)' : '') : '',
+        d.adv_cut ? '<span style="color:var(--amber)" title="Fieldwatch got only a part of the advertisement, so the identification may be missing something.">cut short</span>' : ''].filter(Boolean);
+    if (how.length) out.push(['Advertising', how.join(' · ')]);
+    return out;
 }
 
 // ── Travelled with the phone ──
 // The server cuts the phone's own track into stops and movement, and gives each device a level:
 // 'stops' = heard at two stops far apart (it was with the phone at both: the strong sign),
 // 'road'  = heard for minutes while the phone moved (shared the road: expected in traffic).
+// A 'road' device that was also close at far points of the way "rode along" (d.along): in your own car,
+// bag or pocket, or near you in a bus. Other traffic is heard weakly.
+const ALONG_HINT = 'On the same road and close to you at points far apart. In your own car this is something that rides with you (a passenger\'s phone, a device left in the car or in a bag); in a bus or a train it is a fellow passenger.';
+function alongText(d) { return `Rode along: close to you (${d.along_rssi} dBm at best) for ${d.along_min} min over ${d.along_km} km`; }
 function travelTag(d, cls) {
     if (d.travel === 'stops') return `<span class="${cls} amb" title="Heard at ${d.travel_stops} of your stops, ${d.travel_km} km apart">at ${d.travel_stops} stops</span>`;
+    if (d.travel === 'road' && d.along) return `<span class="${cls} along" title="${alongText(d)}. ${esc(ALONG_HINT)}">rode along</span>`;
     if (d.travel === 'road') return `<span class="${cls}" title="Heard for ${d.travel_min} min while you moved ${d.travel_km} km; never at two stops">same road</span>`;
     return '';
 }
 function travelText(d) {
     if (d.travel === 'stops') return `With you at ${d.travel_stops} stops, ${d.travel_km} km apart`;
+    if (d.travel === 'road' && d.along) return alongText(d);
     if (d.travel === 'road') return (d.travel_km < 1 ? `Beside you for ${d.travel_min} min while you moved ${Math.round(d.travel_km * 1000)} m` : `Same road for ${d.travel_min} min, ${d.travel_km} km`) + (d.travel_stops === 1 ? ', from a stop' : '');
     return '';
+}
+function travelPill(d, cls, amber) {
+    if (d.travel === 'stops') return `<span class="${cls}" style="background:${amber || '#d97706'}">at ${d.travel_stops} stops with you</span>`;
+    if (d.travel === 'road' && d.along) return `<span class="${cls} along">rode along</span>`;
+    return d.travel === 'road' ? `<span class="${cls} ghost">same road</span>` : '';
 }
 // very close and travelling with you: yours, your passenger's, or something left in your bag
 // "Always with me" is offered only where nothing else can hold the device: Bluetooth, no name.

@@ -18,7 +18,9 @@ dist/fieldwatch-signatures-v2.json is read when the new one cannot be. Then it
                                                           (exit code 1 when something is)
 
 Names that Fieldwatch has removed stay in the table (old logs still carry them); they are listed
-under "retired". A class that harava.py has no layer for (CLASS_CATEGORY) is pointed out: radios
+under "retired". Fieldwatch renames signatures now and then; a renamed signature keeps its id in the
+catalog, so the table also holds "ids" (signature name -> catalog id, old names included), and
+harava.py picks the signatures it treats in a special way by id. A rename is told as such. A class that harava.py has no layer for (CLASS_CATEGORY) is pointed out: radios
 of that class would show as Unidentified until a layer is added.
 
 Run from the project folder. No extra packages are needed.
@@ -93,6 +95,10 @@ def main():
         print(f"  (could not read app-update.json: {e})")
         app = {}
     new = {f["name"]: f.get("kind", "") for f in cat.get("fleets", []) if f.get("name")}
+    new_ids = {f["name"]: f.get("id", "") for f in cat.get("fleets", []) if f.get("name") and f.get("id")}
+    old_ids = old.get("ids", {})
+    # Fieldwatch's own description of each signature, shown in Harava's Selected radio panel
+    new_notes = {f["name"]: " ".join(str(f.get("notes") or "").split()) for f in cat.get("fleets", []) if f.get("name")}
     if len(new) < 50:
         sys.exit("The catalog looks wrong (fewer than 50 signatures); nothing was changed.")
     catalog, version = cat.get("catalogVersion"), app.get("versionName", "")
@@ -100,6 +106,8 @@ def main():
     added = sorted(n for n in new if n not in old_classes)
     changed = sorted(n for n in new if n in old_classes and old_classes[n] != new[n])
     retired = sorted(n for n in old_classes if n not in new)
+    by_id = {i: n for n, i in new_ids.items()}
+    renamed = sorted((n, by_id[old_ids[n]]) for n in retired if old_ids.get(n) in by_id)    # (old name, new name)
     layers = harava_classes()
     no_layer = sorted({c for c in new.values() if c} - layers - NO_LAYER_CLASSES) if layers is not None else []
 
@@ -108,6 +116,8 @@ def main():
           f"{len(old_classes)} names")
     for title, names, show in (("New signatures", added, lambda n: f"{n} ({new[n]})"),
                                ("Class changed", changed, lambda n: f"{n}: {old_classes[n]} -> {new[n]}"),
+                               ("Renamed by Fieldwatch (same id; the old name is kept for old logs)", renamed,
+                                lambda r: f"{r[0]} -> {r[1]}"),
                                ("No longer in Fieldwatch (kept for old logs)", retired, str)):
         if names:
             print(f"\n{title} ({len(names)}):")
@@ -127,6 +137,13 @@ def main():
 
     classes = dict(old_classes)
     classes.update(new)
+    ids = {n: i for n, i in old_ids.items() if n in classes}           # the ids of retired names stay
+    ids.update(new_ids)
+    notes = {n: t for n, t in old.get("notes", {}).items() if n in classes}
+    notes.update({n: t for n, t in new_notes.items() if t})
+    for n in retired:                                                  # a renamed signature: the description of its new name
+        if n not in notes and ids.get(n) in by_id and new_notes.get(by_id[ids[n]]):
+            notes[n] = new_notes[by_id[ids[n]]]
     out = {
         "source": f"OffGridPete/Fieldwatch {source} (MIT), catalogVersion {catalog}",
         "catalog": catalog,
@@ -134,6 +151,8 @@ def main():
         "fetched": date.today().isoformat(),
         "retired": retired,
         "classes": dict(sorted(classes.items(), key=lambda kv: kv[0].lower())),
+        "ids": dict(sorted(ids.items(), key=lambda kv: kv[0].lower())),
+        "notes": dict(sorted(notes.items(), key=lambda kv: kv[0].lower())),
     }
     with open(OUT, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(out, ensure_ascii=False, indent=0) + "\n")

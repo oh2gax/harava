@@ -340,7 +340,8 @@ function renderStats(list) {
     $('stBle').textContent = list.filter(d => d.kind === 'BLE').length;
     $('stTrk').textContent = list.filter(d => d.category === 'Tracker').length;
     const atStops = list.filter(d => d.travel === 'stops').length, onRoad = list.filter(d => d.travel === 'road').length;
-    $('stTrv').innerHTML = `${atStops}${onRoad ? `<small title="${onRoad} more shared the road for minutes but were never at two of your stops"> +${onRoad} road</small>` : ''}`;
+    const along = list.filter(d => d.travel === 'road' && d.along).length;
+    $('stTrv').innerHTML = `${atStops}${along ? `<small class="along-n" title="${along} rode along: on the same road and close to you at points far apart"> +${along} along</small>` : ''}${onRoad - along ? `<small title="${onRoad - along} more shared the road for minutes but were never at two of your stops"> +${onRoad - along} road</small>` : ''}`;
     $('navDevCnt').textContent = list.length ? list.length.toLocaleString() : '';
 }
 
@@ -444,7 +445,7 @@ function drawTimeline() {
     $('tlNote').innerHTML = [
         S.tlCat ? (tl.hears ? `${tl.hears} hear(s)` : `<span style="color:var(--amber)">none heard in this range</span>`) : '',
         tl.sit_only ? `<span title="Radios that only the Sit export has (the log missed them). They are counted once, when first heard.">${tl.sit_only} only in Sit</span>` : '',
-        btGapNote(tl), logHoleNote(tl),
+        btGapNote(tl), logHoleNote(tl), collNote(tl),
     ].filter(Boolean).join(' · ');
     $('timelinePanel').classList.toggle('tl-filtered', !!S.tlCat);
     const withDate = tl.bin_ms >= 86400000 || wideRange();
@@ -501,9 +502,10 @@ async function selectDevice(kind, mac, fly) {
         <div class="panel-title">Selected radio <span class="r panel-close" onclick="closeDetail()">✕</span></div>
         <div class="dev-name">${esc(d.name || (d.kind === 'WIFI' ? '(hidden network)' : '(no name)'))}</div>
         <div class="dev-mac">${esc(d.mac)}</div>
-        <span class="pill" style="background:${col}">${esc(d.category)}</span><span class="pill ghost">${d.kind === 'WIFI' ? 'Wi-Fi ' + esc(d.band) : 'Bluetooth LE'}</span>${d.travel === 'stops' ? `<span class="pill" style="background:#f59e0b">at ${d.travel_stops} stops with you</span>` : d.travel === 'road' ? '<span class="pill ghost">same road</span>' : ''}${d.phones > 1 ? '<span class="pill ghost">heard by ' + d.phones + ' phones</span>' : ''}
+        <span class="pill" style="background:${col}">${esc(d.category)}</span><span class="pill ghost">${d.kind === 'WIFI' ? 'Wi-Fi ' + esc(d.band) : 'Bluetooth LE'}</span>${travelPill(d, 'pill', '#f59e0b')}${d.phones > 1 ? '<span class="pill ghost">heard by ' + d.phones + ' phones</span>' : ''}
         <div class="kv">
             <span>Signatures</span><b>${esc(d.fleets || '–')}${d.reclass ? ` <span style="color:var(--text-muted);font-weight:400" title="Fieldwatch's signature put this radio on the ${esc(d.reclass)} layer. Harava read the advertisement and moved it: see Identified as.">· layer by Harava</span>` : ''}</b>
+            ${sigNotes(d) ? `<span></span><b class="sig-notes">${sigNotes(d)}</b>` : ''}
             ${d.ident ? `<span>Identified as</span><b>${identHtml(d)} <span class="conf-pill">${esc(d.ident_conf)}</span>${d.class === 'HARAVA' || !d.fleets || d.reclass ? ' <span style="color:var(--text-muted)">· Harava database</span>' : ''}</b>` : ''}
             ${d.company ? `<span>Company</span><b>${esc(d.company)}</b>` : ''}
             <span>Vendor</span><b>${esc(d.vendor || '–')}</b>
@@ -515,8 +517,9 @@ async function selectDevice(kind, mac, fly) {
             <span>RSSI max / med</span><b class="acc">${d.rssi_max ?? '?'} / ${d.rssi_med ?? '?'} dBm</b>
             ${d.kind === 'WIFI' ? `<span>Channel</span><b>${esc(d.channel)} · ${d.freq} MHz</b>` : ''}
             <span>Flags</span><b>${esc(d.flags || '–')}</b>
+            ${airRows(d).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}
             <span>Places</span><b>${d.places} · spread ${fmtM(d.spread_m)}</b>
-            ${d.travel ? `<span>Travelled</span><b${d.travel === 'stops' ? ' class="amb"' : ''}>${esc(travelText(d))}${travelWhen(d) ? `<div style="color:var(--text-secondary);font-weight:400">at your stops ${esc(travelWhen(d))}</div>` : ''}${companionOffer(d) && !ownMatch(d) ? `<div style="color:var(--text-secondary);font-weight:400">${COMPANION_HINT}</div>` : ''}</b>` : ''}
+            ${d.travel ? `<span>Travelled</span><b${d.travel === 'stops' || d.along ? ' class="amb"' : ''}>${esc(travelText(d))}${travelWhen(d) ? `<div style="color:var(--text-secondary);font-weight:400">at your stops ${esc(travelWhen(d))}</div>` : ''}${d.along && d.travel === 'road' ? `<div style="color:var(--text-secondary);font-weight:400">${esc(ALONG_HINT)}</div>` : ''}${companionOffer(d) && !ownMatch(d) ? `<div style="color:var(--text-secondary);font-weight:400">${COMPANION_HINT}</div>` : ''}</b>` : ''}
             ${d.mfg ? `<span>Company ID</span><b class="mono">0x${esc(d.mfg)}</b>` : ''}
             ${d.uuids ? `<span>Services</span><b class="mono">${esc(d.uuids.replace(/0000(\w{4})-0000-1000-8000-00805F9B34FB/gi, '$1'))}</b>` : ''}
             ${d.vendor_ie ? `<span>Vendor IEs</span><b class="mono">${esc(d.vendor_ie)}</b>` : ''}
@@ -755,7 +758,7 @@ async function loadImports() {
         <td>${covTxt(i)}</td>
         <td>${i.shared_with ? esc(i.shared_with) : '<span class="sub2">private</span>'}</td>
         <td class="acts"><div class="acts-in">${i.can_edit && window.FWA.role !== 'view' ? `${i.mine && !window.FWA.open ? `<button class="btn ghost" onclick="openShare(${i.id})">Share</button>` : ''}
-            ${i.rereadable ? `<button class="btn ghost" onclick="rereadImport(${i.id})" title="Read the kept original file again">Re-read</button>` : ''}
+            ${i.rereadable ? `<button class="btn ghost" onclick="rereadImport(${i.id})" title="Read the kept original file again">Re-read</button><a class="btn ghost" href="/api/imports/${Number(i.id)}/original" download title="Download the original file as it was imported">Download</a>` : ''}
             <button class="btn danger" onclick="deleteImport(${Number(i.id)}, ${jsArg(i.filename)})">Delete</button>` : ''}</div></td></tr>`).join('')
         || '<tr><td colspan="9" class="empty">Nothing imported yet. Drop files above.</td></tr>';
     drawCoverage(r.imports);
@@ -765,7 +768,7 @@ function drawCoverage(list) {
     $('impCovCard').hidden = !xs.length;
     if (!xs.length) return;
     const lo = Math.min(...xs.map(i => i.first_ts)), hi = Math.max(...xs.map(i => i.last_ts)), span = Math.max(1, hi - lo);
-    const ty = i => !i.active ? 't-off' : i.ftype === 'sit' ? 't-sit' : i.ftype === 'kml' ? 't-kml' : 't-log';
+    const ty = i => !i.active ? 't-off' : i.ftype === 'sit' ? 't-sit' : i.ftype === 'kml' ? 't-kml' : i.ftype === 'collection' ? 't-coll' : 't-log';
     $('impCov').innerHTML = [...xs].sort((a, b) => a.first_ts - b.first_ts || a.id - b.id).map(i => `<div class="cov-row">
         <div class="cov-name" title="${esc(i.filename)}">${esc(i.filename)}</div>
         <div class="cov-track"><div class="cov-bar ${ty(i)}${i.verdict === 'duplicate' ? ' dup' : ''}" data-id="${i.id}"

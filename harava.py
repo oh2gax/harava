@@ -226,19 +226,36 @@ try:
     with open(os.path.join(HERE, "signature_classes.json"), encoding="utf-8") as fh:
         _sig = json.load(fh)
     SIG_CLASS = _sig["classes"]
+    SIG_ID = _sig.get("ids", {})                  # signature name -> its id in Fieldwatch's catalog
+    SIG_NOTES = _sig.get("notes", {})             # signature name -> Fieldwatch's own description of it
     _m = re.search(r"catalogVersion (\d+)", _sig.get("source", ""))
     SIG_META = {"catalog": _sig.get("catalog") or (int(_m.group(1)) if _m else None),
                 "app_version": _sig.get("app_version", ""), "fetched": _sig.get("fetched", ""),
                 "names": len(SIG_CLASS)}
 except Exception:
-    SIG_CLASS, SIG_META = {}, {"catalog": None, "app_version": "", "fetched": "", "names": 0}
+    SIG_CLASS, SIG_ID, SIG_NOTES = {}, {}, {}
+    SIG_META = {"catalog": None, "app_version": "", "fetched": "", "names": 0}
 # Where Harava files a signature differently from Fieldwatch. Fieldwatch calls a Meta Quest headset
 # a wearable; in Harava headsets share the Glasses & VR layer with the glasses (tagged "VR?").
 SIG_CLASS_OVERRIDE = {"Meta Quest": "GLASSES"}
-# Fieldwatch's signature for Apple's Find My message, under both of its names: "Apple AirTags" up to
-# catalog 113, "Find My (AirTag or other Apple)" from catalog 114 (Fieldwatch 1.2.0, 19 Nov 2026).
-# It matches the message type alone, so Harava reads the kind of device itself (findmy_info()).
-FINDMY_SIGS = {"Apple AirTags", "Find My (AirTag or other Apple)"}
+# Fieldwatch renames signatures (the Find My one three times in a month), but a signature keeps its
+# id in the catalog. The signature table holds the ids ("ids", written by the update tool), so the
+# signatures Harava treats in a special way are picked by id and follow a rename by themselves.
+def _names_of(sig_id, *known):
+    return set(known) | {n for n, i in SIG_ID.items() if i == sig_id}
+
+
+# Fieldwatch's signature for Apple's Find My message: "Apple AirTags" up to catalog 113, "Find My
+# (AirTag or other Apple)" in 114-135, "AirTag / Find My" from 136 (Fieldwatch 1.2.4). It matches the
+# message type alone, so Harava reads the kind of device itself (findmy_info()).
+FINDMY_SIGS = _names_of("fleet-airtag", "Apple AirTags", "Find My (AirTag or other Apple)", "AirTag / Find My")
+
+
+def is_findmy_sig(name):
+    """Also a name the table does not know yet: every name so far had "AirTag" in it."""
+    return name in FINDMY_SIGS or "AirTag" in name
+
+
 # A class Fieldwatch gives to a signature whose product it does not know (a name prefix only):
 # no layer on purpose. The radio keeps its signature name and stays Unidentified.
 NO_LAYER_CLASSES = {"OTHER"}
@@ -280,10 +297,16 @@ SIG_LAYER = {
     "Apple Device": "Apple device", "Google": "Android / Google", "Microsoft Device": "Windows PC",
     "LG webOS TV": "TV & media", "Roku": "TV & media",
     "Samsung TV": "TV & media", "Google Cast": "TV & media", "Vizio": "TV & media",
-    "HP": "Printer", "Epson": "Printer",
+    "HP": "Printer", "Epson": "Printer", "Brother": "Printer", "Star Micronics": "Printer", "Kodak": "Printer",
     "Ruuvi": "Sensor", "Blue Maestro": "Sensor", "SensorPush": "Sensor", "RadiaCode": "Sensor",
-    "BTHome": "Sensor",
+    "BTHome": "Sensor", "ThermoPro": "Sensor", "Onset": "Sensor",
 }
+# The same by catalog id, so that a signature keeps its layer when Fieldwatch renames it.
+for _n, _l in list(SIG_LAYER.items()):
+    for _other in _names_of(SIG_ID.get(_n)) if SIG_ID.get(_n) else ():
+        SIG_LAYER.setdefault(_other, _l)
+# The layers a rule may never take a radio away from (see "override" in the identification rules).
+WATCH_LAYERS = {"Glasses & VR", "Tracker", "Surveillance", "Police / body cam", "Drone", "Hacking tool"}
 CLASS_PRIORITY = ["HACKING", "SURVEILLANCE", "LAW_ENFORCEMENT", "MILITARY", "DRONE", "GLASSES", "FINDER",
                   "VEHICLE", "CAMERA", "LOCK", "MESH", "TWO_WAY", "WEARABLE", "HEALTH", "AUDIO", "HOME",
                   "THERMOSTAT", "SIGNAGE", "BEACON", "PHONE", "ISP"]
@@ -359,6 +382,7 @@ CREATE TABLE IF NOT EXISTS hears (
     hits      INTEGER DEFAULT 1,
     last_ts   INTEGER,
     rssi_min  INTEGER,
+    adv       TEXT DEFAULT '',     -- how the advertisement was sent (Fieldwatch 1.2.4 on): see adv_field()
     UNIQUE(collector_id, dkey)
 );
 CREATE INDEX IF NOT EXISTS ix_hears_ts  ON hears(ts);
@@ -379,6 +403,17 @@ CREATE TABLE IF NOT EXISTS paths (
     lon       REAL
 );
 CREATE INDEX IF NOT EXISTS ix_paths_imp ON paths(import_id);
+-- Fieldwatch's Collection export: the stretches when a radio was not collecting, with its reason
+CREATE TABLE IF NOT EXISTS collection (
+    import_id    INTEGER NOT NULL,
+    collector_id INTEGER NOT NULL DEFAULT 0,
+    radio        TEXT NOT NULL,       -- ble | wifi | gnss
+    start_ts     INTEGER NOT NULL,
+    end_ts       INTEGER NOT NULL,
+    state        TEXT DEFAULT '',
+    reason       TEXT DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ix_collection_imp ON collection(import_id);
 -- "My devices": rules for radios that are your own (hidden from lists, map and phone check), per user
 CREATE TABLE IF NOT EXISTS own_devices (
     id       INTEGER PRIMARY KEY,
@@ -417,6 +452,8 @@ def init_db():
         if old and "dkey" not in old:
             _migrate_v2(con)                         # before SCHEMA: its indexes need the new tables
         con.executescript(SCHEMA)
+        if "adv" not in {r[1] for r in con.execute("PRAGMA table_info(hears)")}:
+            con.execute("ALTER TABLE hears ADD COLUMN adv TEXT DEFAULT ''")     # a database from before 5 Dec 2026
         con.execute("PRAGMA journal_mode=WAL")
         have = {r[1] for r in con.execute("PRAGMA table_info(own_devices)")}
         if "owner_id" not in have:
@@ -451,7 +488,7 @@ def _schema_statements():
 def _migrate_v2_steps(con):
     cols_old = {r[1] for r in con.execute("PRAGMA table_info(hears)")}
     for col, decl in (("src", "TEXT DEFAULT 'log'"), ("hits", "INTEGER DEFAULT 1"),
-                      ("last_ts", "INTEGER"), ("rssi_min", "INTEGER")):
+                      ("last_ts", "INTEGER"), ("rssi_min", "INTEGER"), ("adv", "TEXT DEFAULT ''")):
         if col not in cols_old:
             con.execute(f"ALTER TABLE hears ADD COLUMN {col} {decl}")
     con.execute("UPDATE hears SET src='kml' WHERE COALESCE(src,'log')='log' AND import_id IN "
@@ -574,6 +611,52 @@ def freq_band(freq, kind):
 _MAC_FULL = re.compile(r"[0-9A-F]{2}(?::[0-9A-F]{2}){5}")
 
 
+_ADV_PHY = re.compile(r"[A-Za-z0-9 ]{1,12}")
+
+
+def adv_field(d):
+    """How the advertisement of a log row was sent, from the columns Fieldwatch 1.2.4 added, as one
+    short text: c=1 connectable (c=0 not), tx=-4 the transmit power the phone's radio reported (dBm),
+    x=1 extended advertising, cut=1 the advertisement was cut short, phy=Coded / phy2=2M when not the
+    ordinary 1M, per=100 periodic advertising (ms). "" when the row tells none of it. The CSV has
+    words (yes, legacy, cut short), JSON lines has true / false under slightly other names."""
+    def flag(*keys, yes=("yes", "true", "1"), no=("no", "false", "0")):
+        for k in keys:
+            v = d.get(k)
+            if v is None or v == "":
+                continue
+            v = str(v).strip().lower()
+            return True if v in yes else False if v in no else None
+        return None
+    out = []
+    c = flag("adv_connectable")
+    if c is not None:
+        out.append(f"c={int(c)}")
+    tx = to_int(d.get("adv_tx"))
+    if tx is not None and -100 <= tx <= 30:
+        out.append(f"tx={tx}")
+    ext = flag("adv_type", yes=("extended",), no=("legacy",))
+    if ext is None:
+        legacy = flag("adv_legacy")
+        ext = None if legacy is None else not legacy
+    if ext:
+        out.append("x=1")
+    if flag("adv_data", "adv_truncated", yes=("cut short", "true", "1"), no=("complete", "false", "0")):
+        out.append("cut=1")
+    for key, col in (("phy", "adv_phy"), ("phy2", "adv_phy2")):
+        v = str(d.get(col) or "").strip()
+        if v and _ADV_PHY.fullmatch(v) and v.upper() not in ("LE 1M", "1M"):
+            out.append(f"{key}={v[3:] if v.upper().startswith('LE ') else v}")
+    per = to_float(d.get("adv_periodic"))
+    if per and 0 < per < 100000:
+        out.append(f"per={per:g}")
+    return ";".join(out)
+
+
+def adv_parse(text):
+    return dict(x.split("=", 1) for x in (text or "").split(";") if "=" in x)
+
+
 def norm_hear(d):
     """Return a hear dict with every column, normalised. An export is outside data: the radio kind is
     only ever WIFI or BLE, and an address that is not a real one becomes "" (the importers skip such
@@ -611,6 +694,7 @@ def norm_hear(d):
         "hits": to_int(d.get("hits"), 1),
         "last_ts": to_int(d.get("last_ts")),
         "rssi_min": to_int(d.get("rssi_min")),
+        "adv": d["adv"] if isinstance(d.get("adv"), str) else adv_field(d),
     }
 
 
@@ -648,6 +732,10 @@ def sit_row_to_hear(o):
     return h, mine
 
 CSV_HEADER = "timestamp,iso,kind,mac,name,rssi,channel,freq,oui,vendor,fleets,mfg,uuids,flags,raw,lat,lon,vendor_ie".split(",")
+# Fieldwatch 1.2.4 writes these after them (how the advertisement was sent). A row is read by the
+# header's names; adv_field() keeps what Harava uses of them.
+CSV_EXTRA = ("mfg_hex,adv_sid,adv_type,adv_data,adv_phy,adv_phy2,adv_connectable,adv_tx,adv_periodic,"
+             "adv_elapsed_ns,adv_record,adv_periodic_raw").split(",")
 
 
 def parse_csv(text):
@@ -838,8 +926,8 @@ def detect_type(filename, text):
 # running sit updates those rows. The original file is kept (compressed) for Re-read.
 
 HEAR_COLS = ["ts", "kind", "mac", "name", "rssi", "channel", "freq", "oui", "vendor", "fleets",
-             "mfg", "uuids", "flags", "raw", "lat", "lon", "vendor_ie", "src", "hits", "last_ts", "rssi_min"]
-_FILL_TEXT = ("name", "vendor", "oui", "mfg", "vendor_ie")          # keep the first non-empty value
+             "mfg", "uuids", "flags", "raw", "lat", "lon", "vendor_ie", "src", "hits", "last_ts", "rssi_min", "adv"]
+_FILL_TEXT = ("name", "vendor", "oui", "mfg", "vendor_ie", "adv")   # keep the first non-empty value
 _LONGER_TEXT = ("raw", "uuids", "fleets", "flags")                  # keep the longer value (CSV cuts raw)
 
 
@@ -977,6 +1065,98 @@ def default_collector(con, owner_id):
                        (owner_id, "Phone 1", datetime.now().isoformat(timespec="seconds"))).lastrowid
 
 
+# Fieldwatch's Collection export (1.2.4 on; Sit export, "Collection - JSON lines"): one line for each
+# stretch of a sit when a radio was NOT collecting as it should, {"radio","start","end","state","reason"}.
+# No addresses and no positions. Ordinary collecting is not written, and neither is what Fieldwatch
+# cannot know: Android parking the Bluetooth scan while the screen is dark looks like "running" to it
+# (Harava finds those stretches itself: bluetooth_gaps()).
+COLL_RADIOS = {"ble": "Bluetooth", "wifi": "Wi-Fi", "gnss": "GPS"}
+COLL_TEXT = {   # (state, reason) -> what it means; a reason of "" matches any other reason
+    ("stopped", "battery"): "scan paused to save the battery",
+    ("stopped", ""): "Fieldwatch was not scanning",
+    ("blocked", "radio_off"): "switched off on the phone",
+    ("blocked", "location_off"): "location was switched off on the phone",
+    ("blocked", "permission"): "Fieldwatch had no permission",
+    ("blocked", ""): "blocked",
+    ("retrying", ""): "the scan kept failing (Fieldwatch tried again)",
+    ("waiting_on_android", ""): "Android refused the scans",
+    ("waiting", "no_fix"): "no position fix",
+    ("waiting", ""): "starting",
+    ("unknown", ""): "no record: Fieldwatch was not running",
+}
+_COLL_WORD = re.compile(r"[a-z_]{1,24}")
+
+
+def coll_text(state, reason):
+    return COLL_TEXT.get((state, reason)) or COLL_TEXT.get((state, "")) or state.replace("_", " ")
+
+
+def parse_collection(text):
+    """The lines of a Collection export as [{"radio","start","end","state","reason"}]; [] when the
+    text is something else (a line with an address is a log or a Sit export)."""
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(o, dict) or "mac" in o or "radio" not in o or "state" not in o:
+            return []
+        radio, state = str(o.get("radio") or "").lower(), str(o.get("state") or "").lower()
+        reason = str(o.get("reason") or "").lower()
+        a, b = to_int(o.get("start")), to_int(o.get("end"))
+        if radio not in COLL_RADIOS or not _COLL_WORD.fullmatch(state) or not a or not b or b < a:
+            continue
+        out.append({"radio": radio, "start": a, "end": b, "state": state,
+                    "reason": reason if _COLL_WORD.fullmatch(reason) else ""})
+    return out
+
+
+def _store_collection(con, iid, collector_id, spans):
+    con.execute("DELETE FROM collection WHERE import_id=?", (iid,))
+    con.executemany("INSERT INTO collection(import_id, collector_id, radio, start_ts, end_ts, state, reason) "
+                    "VALUES (?,?,?,?,?,?,?)",
+                    [(iid, collector_id, x["radio"], x["start"], x["end"], x["state"], x["reason"]) for x in spans])
+
+
+def collection_spans(con, t_from=None, t_to=None, ids=None):
+    """What the Collection exports of the visible imports tell about this range, per phone and radio:
+    [{"radio","from","to","state","reason","text","collector"}], the same stretch from two exports once,
+    stretches that touch joined."""
+    ids = scope_ids(con) if ids is None else ids
+    if not ids:
+        return []
+    rows = con.execute("SELECT collector_id, radio, start_ts, end_ts, state, reason FROM collection "
+                       f"WHERE import_id IN ({','.join('?' * len(ids))}) AND end_ts >= ? AND start_ts < ? "
+                       "ORDER BY collector_id, radio, state, reason, start_ts",
+                       (*ids, t_from or 0, t_to or 1 << 62)).fetchall()
+    out = []
+    for r in rows:
+        last = out[-1] if out else None
+        if last and (last["collector"], last["radio"], last["state"], last["reason"]) == \
+                (r["collector_id"], r["radio"], r["state"], r["reason"]) and r["start_ts"] <= last["to"] + 1000:
+            last["to"] = max(last["to"], r["end_ts"])
+            continue
+        out.append({"radio": r["radio"], "from": r["start_ts"], "to": r["end_ts"], "state": r["state"],
+                    "reason": r["reason"], "text": coll_text(r["state"], r["reason"]), "collector": r["collector_id"]})
+    return sorted(out, key=lambda x: (x["from"], x["radio"]))
+
+
+def other_export(filename, data):
+    """A Fieldwatch export that holds no radios Harava reads: tell which one it is, or ""."""
+    fn, head = filename.lower(), data[:400].decode("utf-8", "replace").lstrip("\ufeff").lstrip()
+    if "sit-collection" in fn or (head.startswith("{") and '"state"' in head and '"start"' in head and '"mac"' not in head):
+        return "this is Fieldwatch's Collection export, but it has no line that Harava can read"
+    if head.startswith("WigleWifi") or "sit-wigle" in fn:
+        return "this is a WiGLE export. Export the sit as Fieldwatch log (CSV) or (JSON lines)"
+    if fn.endswith((".gpx", ".geojson")):
+        return "Harava reads Fieldwatch's log (CSV or JSON lines) and KML exports, not this one"
+    return ""
+
+
 def import_bytes(filename, data, path=None, owner_id=0, collector_id=None):
     sha1 = hashlib.sha1(data).hexdigest()
     with _db_lock, db() as con:
@@ -992,8 +1172,11 @@ def import_bytes(filename, data, path=None, owner_id=0, collector_id=None):
         return {"file": filename, "status": "error", "reason": f"KML could not be read: {e}"}
     except Exception as e:  # noqa: BLE001 – report anything to the user
         return {"file": filename, "status": "error", "reason": str(e)}
+    spans = [] if hears or paths else parse_collection(data.decode("utf-8", errors="replace"))
+    if spans:
+        return _import_collection(filename, data, sha1, spans, path, owner_id, collector_id)
     if not hears and not paths:
-        return {"file": filename, "status": "error", "reason": "no Fieldwatch rows found"}
+        return {"file": filename, "status": "error", "reason": other_export(filename, data) or "no Fieldwatch rows found"}
     ts_list = ([h["ts"] for h in hears if h["ts"]] + [h["last_ts"] for h in hears if h["last_ts"]]
                + [p["ts"] for p in paths if p["ts"]])
     first_ts, last_ts = (min(ts_list), max(ts_list)) if ts_list else (None, None)
@@ -1028,6 +1211,27 @@ def import_bytes(filename, data, path=None, owner_id=0, collector_id=None):
     return r
 
 
+def _import_collection(filename, data, sha1, spans, path, owner_id, collector_id):
+    """Store a Collection export: an import of its own (it can be switched off, shared and deleted
+    like the others) that holds no radios."""
+    first_ts, last_ts = min(x["start"] for x in spans), max(x["end"] for x in spans)
+    archived = "" if path else _archive(owner_id, sha1, filename, data)
+    bad = defaultdict(int)
+    for x in spans:
+        bad[x["radio"]] += x["end"] - x["start"]
+    note = "not collecting: " + ", ".join(f"{COLL_RADIOS[r]} {round(ms / 60000)} min" for r, ms in sorted(bad.items()))
+    with _db_lock, db() as con:
+        cur = con.execute(
+            "INSERT INTO imports(filename, path, sha1, ftype, rows, path_pts, first_ts, last_ts, imported_at,"
+            " owner_id, collector_id, archived, size, verdict, new_rows, note) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (filename, path, sha1, "collection", len(spans), 0, first_ts, last_ts,
+             datetime.now().isoformat(timespec="seconds"), owner_id, collector_id, archived, len(data), "new",
+             len(spans), note))
+        _store_collection(con, cur.lastrowid, collector_id, spans)
+    return {"file": filename, "status": "imported", "type": "collection", "rows": len(spans), "path_pts": 0,
+            "new_rows": len(spans), "known_rows": 0, "verdict": "new", "note": note}
+
+
 def _store_paths(con, iid, paths):
     npts = 0
     for part, p in enumerate(paths):
@@ -1037,21 +1241,32 @@ def _store_paths(con, iid, paths):
     return npts
 
 
+def original_bytes(imp):
+    """The file of an import as it was imported (from the archive, or its path), or None."""
+    if imp["archived"] and os.path.exists(os.path.join(HERE, imp["archived"])):
+        with gzip.open(os.path.join(HERE, imp["archived"]), "rb") as fh:
+            return fh.read()
+    if imp["path"] and os.path.exists(imp["path"]):
+        with open(imp["path"], "rb") as fh:
+            return fh.read()
+    return None
+
+
 def reread_import(iid):
     """Read an import's original file again (from the archive, or its path) and merge what it gives."""
     with db() as con:
         imp = con.execute("SELECT * FROM imports WHERE id=?", (iid,)).fetchone()
     if not imp:
         return {"error": "no such import"}
-    data = None
-    if imp["archived"] and os.path.exists(os.path.join(HERE, imp["archived"])):
-        with gzip.open(os.path.join(HERE, imp["archived"]), "rb") as fh:
-            data = fh.read()
-    elif imp["path"] and os.path.exists(imp["path"]):
-        with open(imp["path"], "rb") as fh:
-            data = fh.read()
+    data = original_bytes(imp)
     if data is None:
         return {"error": "the original file is not kept on this server"}
+    if imp["ftype"] == "collection":
+        spans = parse_collection(data.decode("utf-8", errors="replace"))
+        with _db_lock, db() as con:
+            _store_collection(con, iid, imp["collector_id"], spans)
+            con.execute("UPDATE imports SET rows=? WHERE id=?", (len(spans), iid))
+        return {"ok": True, "rows": len(spans), "new_rows": 0}
     ftype, hears, paths, _ = _parse(imp["filename"], data)
     with _db_lock, db() as con:
         n, new, known, _, _ = store_hears(con, iid, imp["collector_id"], hears, imp["sit_key"])
@@ -1075,6 +1290,7 @@ def delete_import(iid):
         con.execute("UPDATE hears SET import_id = (SELECT MIN(import_id) FROM import_rows r WHERE r.hear_id = hears.id) "
                     "WHERE import_id=?", (iid,))
         con.execute("DELETE FROM paths WHERE import_id=?", (iid,))
+        con.execute("DELETE FROM collection WHERE import_id=?", (iid,))
         con.execute("DELETE FROM imports WHERE id=?", (iid,))
         still = imp and imp["archived"] and con.execute("SELECT 1 FROM imports WHERE archived=?", (imp["archived"],)).fetchone()
     if imp and imp["archived"] and not still:
@@ -1501,7 +1717,7 @@ def identify(kind, name, mfg, raw, uuids):
                 group = f"uuid128:{custom}"
             return {"id": r["id"], "name": r["name"], "layer": r.get("layer", ""),
                     "confidence": r.get("confidence", "low"), "note": r.get("note", ""),
-                    "company": r.get("company", company), "group": group}
+                    "company": r.get("company", company), "group": group, "override": bool(r.get("override"))}
     if kind == "BLE" and f["ads"] and not name and all(t in ("01", "0A") for t, _d in f["ads"]):
         # nothing but the flags (and perhaps the transmit power): there is nothing to identify
         return {"id": "no-data", "name": "No data in the advertisement", "layer": "", "confidence": "high",
@@ -1528,7 +1744,7 @@ load_ids()
 
 def classify(fleets, name, kind):
     names = [f for f in (fleets or "").split("+") if f]
-    classes = [SIG_CLASS_OVERRIDE.get(f) or SIG_CLASS.get(f, "") for f in names]
+    classes = [SIG_CLASS_OVERRIDE.get(f) or SIG_CLASS.get(f) or ("FINDER" if is_findmy_sig(f) else "") for f in names]
     for c in CLASS_PRIORITY:
         if c in classes:
             # a signature of this class with a layer of its own (a TV, a printer, a sensor)
@@ -1655,7 +1871,7 @@ def query_hears(con, t_from=None, t_to=None, kind=None, mac=None, no_sit=False, 
         where.append("COALESCE(h.src, 'log') <> 'sit'")
     sql = ("SELECT h.ts, h.kind, h.mac, h.name, h.rssi, h.channel, h.freq, h.oui, h.vendor, h.fleets, h.mfg, h.uuids,"
            " h.flags, h.raw, h.lat, h.lon, h.vendor_ie, COALESCE(h.src, 'log') src, COALESCE(h.hits, 1) hits,"
-           " h.last_ts, h.rssi_min, h.collector_id"
+           " h.last_ts, h.rssi_min, h.collector_id, COALESCE(h.adv, '') adv"
            f" FROM hears h WHERE {' AND '.join(where)} ORDER BY h.ts")
     return [dict(r) for r in con.execute(sql, args)]
 
@@ -1671,6 +1887,9 @@ ROAD_MIN_S = 120             # "same road": heard over at least this long while 
 ROAD_FACTOR = 2              # ... and over at least this many times travel_min_m
 SIT_FIX_MS = 5000            # a Sit row of a radio heard no longer than this tells where the phone was then
 TRACK_HOLE_MS = 60000        # the log's track has a hole where it has no point for this long
+# No track point for this long: Fieldwatch was not running, the stretch of road ends. A walk in a quiet
+# place can leave the log without a row for a quarter of an hour; a closed Fieldwatch leaves hours.
+RUN_BREAK_MS = 1800000
 
 
 def find_stops(points):
@@ -1734,7 +1953,10 @@ def phone_stops(hears):
             t = sorted(t + extra)
         sts = find_stops(t)
         out[c] = {"stops": sts, "starts": [s["from"] for s in sts], "track": t, "times": [p[0] for p in t],
-                  "from_sit": len(extra)}
+                  "from_sit": len(extra),
+                  # where the track breaks off (Fieldwatch was closed, or a day went by): what was heard
+                  # before and after such a break was not heard "for" the time in between
+                  "breaks": [a[0] + 1 for a, b in zip(t, t[1:]) if b[0] - a[0] > RUN_BREAK_MS]}
     return out
 
 
@@ -1756,6 +1978,11 @@ COMPANION_ROAD_MIN = 10      # ... and, when it was never at two stops, stayed b
 BESIDE_RSSI = -80            # "beside you": a Bluetooth radio this strong ...
 BESIDE_MIN_M = 250           # ... at places of your way at least this far apart ...
 BESIDE_MIN_S = 300           # ... and this long apart. No fixed Bluetooth radio reaches that far that strongly.
+# "Rode along": on the same road AND close. Other traffic is heard through two car bodies, weakly; what
+# rides in your own car, bag or pocket, or sits near you in a bus, is heard strongly all the way.
+ALONG_RSSI = -70             # heard this strongly (a log row: the signal at that moment and place) ...
+ALONG_MIN_M = 1000           # ... at points of your way at least this far apart ...
+ALONG_MIN_S = 300            # ... and this long apart, with no break in your own track between them
 
 
 def travel_of(hs, stops):
@@ -1769,8 +1996,10 @@ def travel_of(hs, stops):
     first and last heard: two sightings, placed on the phone's own track."""
     far = CFG["travel_min_m"]
     at, moving, strong = {}, defaultdict(list), []   # place -> sightings; stretch of road -> sightings
+    close = defaultdict(list)                     # unbroken stretch of the track -> close sightings
     sit_far = []                                  # Sit sightings on a real stretch of road (see below)
-    empty = {"stops": [], "starts": [], "track": [], "times": []}
+    empty = {"stops": [], "starts": [], "track": [], "times": [], "breaks": []}
+    breaks = sorted(b for ph in stops.values() for b in ph.get("breaks", []))
     for h in hs:
         if not h["ts"]:
             continue
@@ -1798,9 +2027,12 @@ def travel_of(hs, stops):
                     t1 = ph["stops"][k + 1]["from"] if k + 1 < len(ph["stops"]) else (ph["times"][-1] if ph["times"] else ts)
                     if t1 - t0 >= ROAD_MIN_S * 1000:
                         sit_far.append((ts, lat, lon))
-                moving[(h.get("collector_id"), k)].append((ts, lat, lon))   # k = the stop before this stretch
+                # one stretch of road: after stop k, and without a break in the phone's track
+                moving[(h.get("collector_id"), k, bisect.bisect_right(ph.get("breaks", []), ts))].append((ts, lat, lon))
             if h["kind"] == "BLE" and h["src"] != "sit" and (h["rssi"] or -999) >= BESIDE_RSSI:
                 strong.append((ts, lat, lon))
+            if h["src"] != "sit" and (h["rssi"] or -999) >= ALONG_RSSI:
+                close[(h.get("collector_id"), bisect.bisect_right(ph.get("breaks", []), ts))].append((ts, lat, lon, h["rssi"]))
     if not at and not moving:
         return None
     visits = []                                   # when: the stops where it was heard, one entry per stay
@@ -1834,16 +2066,64 @@ def travel_of(hs, stops):
         sure = {p[0] for p in sit_far if min(haversine_m(c[0], c[1], p[1], p[2]) for c in cents) >= ROAD_FACTOR * far}
         if (len(away) >= 2 and max(t for _d, t in away) - min(t for _d, t in away) >= 30000) or \
                 any(t in sure for _d, t in away):
-            ts = [t for _d, t in away] + [t for v in at.values() for _s, t in v]
-            best = (max(d for d, _t in away), (max(ts) - min(ts)) / 1000)
+            # the time together: all its sightings, at the stop and on the road, but never across a
+            # break in the phone's track (a neighbour heard at home in the morning and on the road in
+            # the evening was not beside you all day)
+            seg = defaultdict(list)
+            for t in [t for _d, t in away] + [t for v in at.values() for _s, t in v]:
+                seg[bisect.bisect_right(breaks, t)].append(t)
+            dur = max(max(v) - min(v) for k, v in seg.items() if any(bisect.bisect_right(breaks, t) == k for _d, t in away))
+            best = (max(d for d, _t in away), dur / 1000)
     if best is None and len(strong) >= 4:         # beside you on a short way, on foot
         spread, dur = box(strong), (max(p[0] for p in strong) - min(p[0] for p in strong)) / 1000
         if spread >= BESIDE_MIN_M and dur >= BESIDE_MIN_S:
             best = (spread, dur)
     if best:
-        return {"level": "road", "stops": len(cents), "at": visits[:8], "km": round(best[0] / 1000, 1),
-                "min": round(best[1] / 60)}
+        out = {"level": "road", "stops": len(cents), "at": visits[:8], "km": round(best[0] / 1000, 1),
+               "min": round(best[1] / 60)}
+        along = None                              # close to you at two far points of one unbroken stretch
+        for pts in close.values():
+            spread, dur = box(pts), (max(p[0] for p in pts) - min(p[0] for p in pts)) / 1000
+            if spread >= ALONG_MIN_M and dur >= ALONG_MIN_S and (along is None or dur > along[1]):
+                along = (spread, dur, len(pts), max(p[3] for p in pts))
+        if along:
+            out["along"] = {"km": round(along[0] / 1000, 1), "min": round(along[1] / 60), "n": along[2], "rssi": along[3]}
+        return out
     return None
+
+
+def adv_summary(log_hs, raw, rssi_max):
+    """What the log rows of one address tell about how it advertises (Fieldwatch 1.2.4 on):
+    connectable "yes" / "no" / "" (not told); tx_power in dBm, from the phone's radio (tx_from "scan",
+    extended advertising) or from the advertisement's own Tx Power field ("advert"); path_loss =
+    tx_power minus the strongest signal, and within_m = the distance that loss stands for in free air
+    (40 dB at 1 m, 20 dB more for each tenfold distance). Walls, bodies and a car's shell only add
+    loss, so the radio was at most about that far when it was heard best: an upper limit, not a
+    distance (a phone in your own car reads "within 40 m")."""
+    conn, txs, ext, cut, phys = set(), Counter(), False, False, set()
+    for h in log_hs:
+        a = adv_parse(h.get("adv"))
+        if "c" in a:
+            conn.add(a["c"])
+        if "tx" in a and to_int(a["tx"]) is not None:
+            txs[to_int(a["tx"])] += 1
+        ext = ext or a.get("x") == "1"
+        cut = cut or a.get("cut") == "1"
+        phys |= {a[k] for k in ("phy", "phy2") if a.get(k)}
+    tx, tx_from = (txs.most_common(1)[0][0], "scan") if txs else (None, "")
+    if tx is None and raw:
+        for t, data in parse_ad(raw) or []:
+            if t == "0A" and len(data) == 1:
+                v = data[0] - 256 if data[0] > 127 else data[0]
+                if -100 <= v <= 30:
+                    tx, tx_from = v, "advert"
+    loss = tx - rssi_max if tx is not None and rssi_max is not None else None
+    within = None
+    if loss is not None and 30 <= loss <= 130:
+        m = 10 ** (max(loss - 40, 0) / 20)
+        within = round(m, 1) if m < 10 else int(float(f"{m:.2g}"))         # two digits at most: it is rough
+    return {"connectable": "yes" if "1" in conn else "no" if conn else "", "tx_power": tx, "tx_from": tx_from,
+            "path_loss": loss, "within_m": within, "adv_ext": ext, "adv_cut": cut, "phy": ", ".join(sorted(phys))}
 
 
 def build_devices(hears, stops=None):
@@ -1887,7 +2167,7 @@ def build_devices(hears, stops=None):
         uuids = next((h["uuids"] for h in hs if h["uuids"]), "")
         hv = identify(kind, name, mfg, raw, uuids)
         reclass = ""
-        if kind == "BLE" and FINDMY_SIGS.intersection(fleets):
+        if kind == "BLE" and any(is_findmy_sig(x) for x in fleets):
             # Fieldwatch's AirTag signature matches every Find My message. Look through all the
             # advertisements of this address for one that tells the kind of device.
             if not (hv and hv["id"].startswith("findmy-")):
@@ -1901,7 +2181,7 @@ def build_devices(hears, stops=None):
                         hv = _findmy_ident("findmy-unknown")      # a Sit row: no advertisement to read
             if hv and hv["id"].startswith("findmy-") and hv["layer"] != "Tracker":
                 # not a tag: the layer comes from the other signatures, or from what the message says
-                cls2, cat2 = classify("+".join(x for x in fleets if x not in FINDMY_SIGS), name, kind)
+                cls2, cat2 = classify("+".join(x for x in fleets if not is_findmy_sig(x)), name, kind)
                 reclass = cat
                 # (the class stays a Fieldwatch class: Fieldwatch did name this radio, only too broadly)
                 cls, cat = (cls2, cat2) if cat2 != "Unidentified" else \
@@ -1912,10 +2192,16 @@ def build_devices(hears, stops=None):
             # Harava's own database identified it (a Wi-Fi network without a signature is only
             # "Network" for want of anything better: a rule may say it is a TV's or a printer's own)
             cls, cat = "HARAVA", hv["layer"]
+        elif hv and hv.get("override") and hv["layer"] and cat != hv["layer"] and cat not in WATCH_LAYERS:
+            # a rule marked "override": Harava knows better than the signature (a dash cam is not a
+            # wearable). Never away from a watch-list layer: a tracker stays a tracker.
+            reclass = reclass or cat
+            cls, cat = "HARAVA", hv["layer"]
         tmode = ""
         if cat == "Tracker":
             fm = (hv or {}).get("findmy") or {}
             tmode = fm.get("mode") or tracker_mode(raw, fleet_s, mfg)
+        air = adv_summary(log_hs, raw, max(log_rssis) if log_rssis else None)
         sensor = None
         if ("Ruuvi" in fleet_s or mfg == "499") and raw:
             sensor = ruuvi_decode(mfg_payload(mfg, raw) or raw)
@@ -1940,6 +2226,7 @@ def build_devices(hears, stops=None):
             "spread_m": round(spread), "places": len(cells),
             "tracker_mode": tmode, "sensor": sensor,
             "reclass": reclass,                       # the layer Fieldwatch's signature gave, when Harava moved it
+            **air,                                    # connectable, tx_power, tx_from, path_loss, within_m, adv_ext, adv_cut, phy
             "phones": len({h.get("collector_id") for h in hs}),
         })
     # addresses that share a fingerprint: how many, and a name if any of them told it
@@ -1986,10 +2273,14 @@ def build_devices(hears, stops=None):
         # the phone of the person next to you, or something put in your bag. My devices can claim it.
         close = max((d["rssi_max"] if d["rssi_max"] is not None else -999) for d in ds) >= COMPANION_RSSI
         comp = bool(tv) and close and (tv["level"] == "stops" or tv.get("min", 0) >= COMPANION_ROAD_MIN)
+        al = tv.get("along") or {}
         for d in ds:
             d["companion"] = comp
             d.update({"travel": tv.get("level", ""), "travelled": bool(tv), "travel_stops": tv.get("stops", 0),
                       "travel_km": tv.get("km", 0), "travel_min": tv.get("min", 0), "travel_at": tv.get("at", []),
+                      # rode along: on the same road and close at far points of it (see ALONG_*)
+                      "along": bool(al), "along_km": al.get("km", 0), "along_min": al.get("min", 0),
+                      "along_rssi": al.get("rssi"),
                       "group_spread_m": gspread or d["spread_m"]})
     for d in out:
         # a nameless address of a named group: identify it again with the group's name
@@ -2767,6 +3058,9 @@ def api_timeline():
     bt_cov = {"silent_ms": sum(g["to"] - g["from"] for g in gaps), "logged_ms": sum(logged.values()),
               "min_gap_ms": BT_GAP_MIN_MS}
     holes = [dict(g, phone=names.get(g["collector"], "") if several else "") for g in log_holes(hears)]
+    with db() as con:
+        coll = [dict(c, name=COLL_RADIOS[c["radio"]], phone=names.get(c["collector"], "") if several else "")
+                for c in collection_spans(con, t_from, t_to)]
     all_lo = hears[0]["ts"] if hears else None
     all_hi = hears[-1]["ts"] + 1 if hears else None
     if cat:
@@ -2781,7 +3075,8 @@ def api_timeline():
     lo = t_from or all_lo
     hi = t_to or all_hi
     if lo is None or hi is None:
-        return jsonify({"bin_ms": 0, "bins": [], "cat": cat, "hears": 0, "bt_gaps": [], "bt_cov": bt_cov, "log_holes": []})
+        return jsonify({"bin_ms": 0, "bins": [], "cat": cat, "hears": 0, "bt_gaps": [], "bt_cov": bt_cov, "log_holes": [],
+                        "collection": coll})
     span = hi - lo
     bin_ms = 600000 if span <= 2 * 86400000 else (3600000 if span <= 14 * 86400000 else 86400000)
     start = lo - lo % bin_ms
@@ -2802,7 +3097,7 @@ def api_timeline():
         out.append({"t": t, **v})
         t += bin_ms
     return jsonify({"bin_ms": bin_ms, "bins": out, "cat": cat, "hears": len(hears), "sit_only": sit_only,
-                    "bt_gaps": bt_gaps, "bt_cov": bt_cov, "log_holes": holes})
+                    "bt_gaps": bt_gaps, "bt_cov": bt_cov, "log_holes": holes, "collection": coll})
 
 
 @app.route("/api/device")
@@ -2814,6 +3109,9 @@ def api_device():
         hears = query_hears(con, t_from, t_to, kind, mac)
         all_hears = query_hears(con, None, None, kind, mac)
     dev = build_devices(hears)
+    if dev:
+        # what Fieldwatch's catalog says about each signature of this radio (its own words, MIT licence)
+        dev[0]["sig_notes"] = [[f, SIG_NOTES[f]] for f in dev[0]["fleets"].split("+") if SIG_NOTES.get(f)]
     return jsonify({
         "device": dev[0] if dev else None,
         "hears": [{"ts": h["ts"], "rssi": h["rssi"], "lat": h["lat"], "lon": h["lon"], "name": h["name"],
@@ -2841,8 +3139,9 @@ def api_export():
         devs = [d for d in devs if f"{d['kind']}|{d['mac']}" in macs]
     cols = ["kind", "mac", "name", "vendor", "category", "class", "fleets", "hears", "log_rows", "sit_hits", "first", "last",
             "rssi_max", "rssi_med", "channel", "freq", "band", "flags", "spread_m", "places", "travelled",
-            "travel", "travel_stops", "travel_km", "travel_min", "companion", "group", "group_size",
-            "tracker_mode", "lat", "lon", "mfg", "uuids", "raw"]
+            "travel", "travel_stops", "travel_km", "travel_min", "along", "along_km", "along_min", "companion",
+            "group", "group_size", "tracker_mode", "connectable", "tx_power", "path_loss", "within_m", "phy",
+            "lat", "lon", "mfg", "uuids", "raw"]
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(cols)
@@ -2887,6 +3186,7 @@ def make_snapshot(user, mine_only=False):
             for iid in others:
                 dst.execute("DELETE FROM import_rows WHERE import_id=?", (iid,))
                 dst.execute("DELETE FROM paths WHERE import_id=?", (iid,))
+                dst.execute("DELETE FROM collection WHERE import_id=?", (iid,))
                 dst.execute("DELETE FROM imports WHERE id=?", (iid,))
             dst.execute("DELETE FROM hears WHERE NOT EXISTS (SELECT 1 FROM import_rows r WHERE r.hear_id = hears.id)")
             dst.execute("DELETE FROM collectors WHERE owner_id<>?", (uid,))
@@ -3214,6 +3514,19 @@ def api_reread(iid):
     return (jsonify(r), 400) if r.get("error") else jsonify(r)
 
 
+@app.route("/api/imports/<int:iid>/original")
+@needs("analyze")
+def api_original(iid):
+    """The original file of an import, as a download: for its owner or an admin."""
+    imp = _editable_import(iid)
+    data = original_bytes(imp)
+    if data is None:
+        return jsonify({"error": "the original file is not kept on this server"}), 404
+    name = re.sub(r"[^A-Za-z0-9._-]+", "_", os.path.basename(imp["filename"]))[:120] or "export"
+    return Response(data, mimetype="application/octet-stream",          # never shown in the browser, only saved
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 @app.route("/api/imports/<int:iid>", methods=["DELETE"])
 @needs("analyze")
 def api_delete(iid):
@@ -3284,6 +3597,8 @@ def api_ids():
     for d in devs:
         for f in (d["fleets"] or "").split("+"):
             c = SIG_CLASS_OVERRIDE.get(f) or SIG_CLASS.get(f)
+            if f and c is None and is_findmy_sig(f):
+                continue                               # a new name of the Find My signature: handled
             if f and c is None:
                 sig_unknown[f] += 1
             elif f and c and c not in CLASS_CATEGORY and c not in NO_LAYER_CLASSES:

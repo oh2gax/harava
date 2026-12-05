@@ -1,7 +1,7 @@
 {
   "name": "Harava identification database",
-  "version": "2026-11-12.3",
-  "description": "Harava's own rules for radios that Fieldwatch's signatures leave unidentified. Rules are tried in order; the first that matches wins. A rule only changes the layer of a radio that Fieldwatch did not identify; for the others it adds the 'Identified as' text. Company names come from bt_assigned_numbers.json (Bluetooth SIG).",
+  "version": "2026-12-05.1",
+  "description": "Harava's own rules for radios that Fieldwatch's signatures leave unidentified. Rules are tried in order; the first that matches wins. A rule only changes the layer of a radio that Fieldwatch did not identify; for the others it adds the 'Identified as' text (a rule marked override also corrects the layer). Company names come from bt_assigned_numbers.json (Bluetooth SIG).",
   "schema": {
     "match (all given conditions must hold)": {
       "kind": "BLE or WIFI",
@@ -18,7 +18,9 @@
     },
     "group": "how to tell that several rotating addresses are the same device: take bytes [from, to) of the AD structure ad_type, of the manufacturer data (source = mfg) or of the service data of uuid (source = service_data). key (optional) names the group; rules with the same key join the same devices, e.g. two kinds of advert from one Mesh device",
     "confidence": "high = the protocol says so; medium = typical, well known; low = a likely guess",
-    "name_from_group": "a nameless address that belongs to a group whose other addresses tell a name is identified again with that name, so e.g. the nameless Mesh beacons of a \"Charge\" device also become EV charging points"
+    "name_from_group": "a nameless address that belongs to a group whose other addresses tell a name is identified again with that name, so e.g. the nameless Mesh beacons of a \"Charge\" device also become EV charging points",
+    "override": "true = the rule's layer also replaces the layer of Fieldwatch's signature, for a product the signature files wrongly (a dash cam under a watch maker). Never for a radio on the Glasses & VR, Tracker, Surveillance, Police / body cam, Drone or Hacking tool layer",
+    "company": "text shown as Company / vendor in place of the Bluetooth SIG's name for the company number, where that name would mislead"
   },
   "rules": [
     {
@@ -75,6 +77,28 @@
         "name_regex": "^DIRECT-..-?(HP|EPSON|Canon|Brother|Xerox|Lexmark|Kyocera|Ricoh)\\b|^HP-Print-|LaserJet|OfficeJet|DeskJet"
       },
       "note": "A printer's own Wi-Fi Direct network for printing without a router."
+    },
+    {
+      "id": "wifi-car",
+      "name": "Car's own Wi-Fi (infotainment or hotspot)",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "WIFI",
+        "name_regex": "^(AndroidAuto[_-]|My MIB |MB Hotspot |Smartphone_conn)"
+      },
+      "note": "By the network's name: the Wi-Fi a car offers to its passengers or uses for wireless Android Auto (Volkswagen group MIB units, Mercedes, head units of many makes)."
+    },
+    {
+      "id": "wifi-phone-hotspot",
+      "name": "Phone sharing its connection (hotspot)",
+      "layer": "Phone / PC",
+      "confidence": "medium",
+      "match": {
+        "kind": "WIFI",
+        "name_regex": "^(AndroidAP|Galaxy [A-Z]\\d|Pixel \\d|OnePlus|Redmi|POCO|moto [a-z]\\d|HUAWEI [PMY]\\d|HONOR \\d)|iPhone"
+      },
+      "note": "By the network's name: the default hotspot name of a phone. The phone is where the network is, and it moves with its owner."
     },
     {
       "id": "name-hue",
@@ -210,7 +234,7 @@
       "confidence": "medium",
       "match": {
         "kind": "BLE",
-        "name_regex": "buds|airpods|beats|\\bjbl\\b|bose|soundlink|tune \\d|wh-1000|wf-1000|jabra|sennheiser|marshall|\\bear\\b|epos|\\bhd \\d{3}bt|voyager|jlab|soundcore|\\bdime\\d|vlegend|momentum \\d|^ult wear|^h/k\\b|^lg-s[a-z]{1,2}\\d"
+        "name_regex": "buds|airpods|beats|\\bjbl\\b|bose|soundlink|tune \\d|wh-1000|wf-1000|jabra|sennheiser|marshall|\\bear\\b|epos|\\bhd \\d{3}bt|voyager|jlab|soundcore|\\bdime\\d|vlegend|momentum \\d|ult wear|^h/k\\b|^lg-s[a-z]{1,2}\\d|shokz|openfit|openrun|^adidas r|philips ta|^sonos|^LG[ -](S|PL|SH|SN|SP|CM)[A-Z0-9]*\\(|(?:^|[^a-z0-9])w[hf]-[a-z]{0,2}\\d{3,4}|\\bath-[a-z]"
       }
     },
     {
@@ -257,12 +281,12 @@
     },
     {
       "id": "name-ensto-thermostat",
-      "name": "Ensto thermostat (ECO16BT or ELTE6-BT)",
+      "name": "Ensto thermostat (ECO16BT, ECO10BTW, ELTE6-BT or EPHE5-BT)",
       "layer": "Thermostat",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
-        "name_regex": "^(ECO16BT|ELTE6-BT)\\b"
+        "name_regex": "^(ECO1[06]BTW?|ELTE6-BT|EPHE5-BT)\\b"
       },
       "note": "By name. Ensto's Bluetooth thermostats for floor and room heating tell their model and the end of their address as the name; they are set with Ensto's phone app. The address is fixed."
     },
@@ -526,7 +550,7 @@
       "confidence": "low",
       "match": {
         "kind": "BLE",
-        "name_regex": "^(OKIN-\\d|VIBRADORM)"
+        "name_regex": "^(OKIN-\\d|VIBRADORM|Bed \\d{4}$)"
       },
       "note": "By name: the motor control of an adjustable bed, used with a phone app."
     },
@@ -562,6 +586,205 @@
         "name_regex": "^IPSTube_"
       },
       "note": "By name: a desk clock with small displays in place of nixie tubes."
+    },
+    {
+      "id": "name-helvar-activeahead",
+      "name": "Helvar ActiveAhead luminaire (self-learning lighting)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^ActiveA\\b"
+      },
+      "note": "By name. Helvar ActiveAhead lamps of a building's lighting: each has a presence sensor and they talk to each other over a CSRmesh network. An office floor has dozens of them."
+    },
+    {
+      "id": "name-zaptec",
+      "name": "Zaptec EV charger (Go or Pro)",
+      "layer": "EV charger",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^Z(AP|PG|PR)\\d{6}\\b"
+      },
+      "note": "By name: ZPG is a Zaptec Go, ZPR a Zaptec Pro, followed by the charger's serial number and sometimes a label given by the owner (a parking place number)."
+    },
+    {
+      "id": "name-evbox",
+      "name": "EVBox charging station",
+      "layer": "EV charger",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^EVB-P\\d{6,}"
+      },
+      "note": "By name: EVB-P and the station's serial number."
+    },
+    {
+      "id": "name-vool",
+      "name": "VOOL EV charger",
+      "layer": "EV charger",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^VOOL Charger"
+      },
+      "note": "By name."
+    },
+    {
+      "id": "name-byd",
+      "name": "BYD car (Bluetooth key)",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^BYD[ -]"
+      },
+      "note": "By name: a BYD car that offers its Bluetooth key service to the owner's phone."
+    },
+    {
+      "id": "name-kiho",
+      "name": "Kiho vehicle unit (driving log and fleet tracking)",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^KIHO\\d{10,}_LE$"
+      },
+      "note": "By name: KIHO and the unit's 15-digit number. A telematics box in a company car or van."
+    },
+    {
+      "id": "name-caterpillar",
+      "name": "Caterpillar machine (Bluetooth telematics unit)",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^CATBTNT-"
+      },
+      "note": "By name: CATBTNT, a model code and the machine's serial number. An excavator, loader or other work machine."
+    },
+    {
+      "id": "name-rototilt",
+      "name": "Rototilt control system of an excavator",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^Rototilt\\b"
+      },
+      "note": "By name: the display unit of a tiltrotator on an excavator."
+    },
+    {
+      "id": "name-kenwood-dashcam",
+      "name": "Kenwood dash cam",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^DRV-[A-Z]?\\d{3}"
+      },
+      "note": "By name: Kenwood's DRV dash cam series."
+    },
+    {
+      "id": "name-bontrager-light",
+      "name": "Bontrager bike light (Ion or Flare RT)",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^(Ion \\d+ RT|Flare RT)$"
+      },
+      "note": "By name: a front (Ion) or rear (Flare) light of a bicycle that a bike computer can switch."
+    },
+    {
+      "id": "name-navee",
+      "name": "NAVEE electric scooter",
+      "layer": "Vehicle",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^NAVEE$"
+      },
+      "note": "By name."
+    },
+    {
+      "id": "name-govee",
+      "name": "Govee lamp, light strip or sensor",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^(Govee_|ihoment_)"
+      },
+      "note": "By name: Govee and the model number."
+    },
+    {
+      "id": "name-tcl",
+      "name": "TCL TV or soundbar",
+      "layer": "TV & media",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^tcl_B\\d|^TCL S\\d+H\\b"
+      },
+      "note": "By name: a TCL television (P or C series) or soundbar (S series). Harava's layer wins here, because Fieldwatch files a name that ends \"LE AUDIO\" under the car maker Audi.",
+      "override": true
+    },
+    {
+      "id": "name-led-strip",
+      "name": "LED light strip controller",
+      "layer": "Home & IoT",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^BJ_LED"
+      },
+      "note": "By name: a low-cost Bluetooth controller of an LED strip."
+    },
+    {
+      "id": "name-lindab",
+      "name": "Lindab ventilation device (UltraLink)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^Lindab\\b"
+      },
+      "note": "By name: an air-flow meter or damper of a building's ventilation, set up over Bluetooth."
+    },
+    {
+      "id": "name-roompanel",
+      "name": "Meeting-room booking panel (Yealink)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^RoomPanel-\\d+"
+      },
+      "note": "By name: the touch panel at a meeting room's door."
+    },
+    {
+      "id": "name-pokemon-go-plus",
+      "name": "Pokémon GO Plus (game accessory)",
+      "layer": "Wearable",
+      "confidence": "high",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^Pokemon GO Plus"
+      },
+      "note": "By name."
+    },
+    {
+      "id": "name-devkit-example",
+      "name": "Device with a development kit's example name",
+      "layer": "",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^Empty Example$"
+      },
+      "note": "By name: \"Empty Example\" is the name of Silicon Labs' sample program. The maker never gave the product a name of its own."
     },
     {
       "id": "phone-link-iphone",
@@ -993,6 +1216,422 @@
       "note": "Manufacturer data that begins with the letters HM followed by the module's own address, and the service FFE0: the stock firmware of the HM-10 family of serial modules. Such a module is a building block; what it is built into, the name may tell (a car diagnostic dongle, a hobby project, a tool)."
     },
     {
+      "id": "garmin-dash-cam",
+      "name": "Garmin Dash Cam",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0087",
+        "name_regex": "^DC( Mini| X)?( ?\\d|$)"
+      },
+      "note": "Garmin's company number with a name that starts \"DC\": the Dash Cam series. Harava's layer wins here: Fieldwatch files every Garmin device as a wearable.",
+      "override": true
+    },
+    {
+      "id": "garmin",
+      "name": "Garmin device (watch, bike computer or GPS)",
+      "layer": "Wearable",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0087"
+      },
+      "note": "Garmin's company number."
+    },
+    {
+      "id": "garmin-fe1f",
+      "name": "Garmin device (watch, bike computer or GPS)",
+      "layer": "Wearable",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FE1F"
+      },
+      "note": "Garmin's service FE1F."
+    },
+    {
+      "id": "csrmesh-packet",
+      "name": "CSRmesh lighting network: a relayed packet",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FEF1"
+      },
+      "note": "Service data FEF1 (CSR): a packet of a CSRmesh network, the mesh that many lighting controls use. Every relayed packet goes out under a new random address, so a few dozen lamps show as hundreds of radios heard once."
+    },
+    {
+      "id": "csrmesh-node",
+      "name": "CSRmesh device (lamp or sensor of a lighting network)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_uuid_any": [
+          "FEF1"
+        ]
+      },
+      "note": "Advertises the CSRmesh service FEF1."
+    },
+    {
+      "id": "dult-tracker",
+      "name": "Tracker that announces itself (unwanted-tracking protection)",
+      "layer": "Tracker",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FCB2"
+      },
+      "note": "Service data FCB2: the common format (DULT) in which a tag away from its owner tells phones nearby that it is a location tracker. Used by Find My and Find Hub accessories alike."
+    },
+    {
+      "id": "google-find-hub",
+      "name": "Google Find Hub tracker or device",
+      "layer": "Tracker",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FEAA",
+        "service_data_regex": "^4[01]"
+      },
+      "note": "Service data FEAA with frame type 40 or 41: Google's Find Hub network (Chipolo, Pebblebee, moto tag and others; also earbuds and phones that take part)."
+    },
+    {
+      "id": "eddystone",
+      "name": "Eddystone beacon",
+      "layer": "Beacon",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FEAA"
+      },
+      "note": "Service data FEAA: Google's open beacon format (an ID, a web address or telemetry)."
+    },
+    {
+      "id": "fast-pair",
+      "name": "Fast Pair accessory (earbuds, headphones, speaker or watch)",
+      "layer": "Phone / PC",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FE2C"
+      },
+      "note": "Service data FE2C: Google Fast Pair, sent by an accessory so that an Android phone can offer to pair with it. A short message is an accessory already paired, a longer one is in pairing mode."
+    },
+    {
+      "id": "samsung-smarttag",
+      "name": "Samsung SmartTag",
+      "layer": "Tracker",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FD5A"
+      },
+      "note": "Service data FD5A: Samsung's SmartTag item finder (SmartThings Find). Its address changes."
+    },
+    {
+      "id": "samsung-fd69",
+      "name": "Samsung Galaxy device (service FD69)",
+      "layer": "Samsung",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FD69"
+      },
+      "note": "Service data FD69, a Samsung number, on an address that changes. Heard as strongly and as often as phones and watches are. What the message is for is not documented."
+    },
+    {
+      "id": "hp-printer",
+      "name": "HP printer",
+      "layer": "Printer",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0065"
+      },
+      "note": "HP's company number (ENVY, OfficeJet, LaserJet and others advertise for the setup app)."
+    },
+    {
+      "id": "sony-device",
+      "name": "Sony device (headphones, earbuds, speaker, TV or camera)",
+      "layer": "Audio",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "mfg": "012D"
+      },
+      "note": "Sony's company number. Most often headphones or earbuds."
+    },
+    {
+      "id": "sonos",
+      "name": "Sonos speaker",
+      "layer": "Audio",
+      "confidence": "high",
+      "match": {
+        "kind": "BLE",
+        "mfg": "05A7"
+      },
+      "note": "Sonos' company number."
+    },
+    {
+      "id": "bose",
+      "name": "Bose headphones or speaker",
+      "layer": "Audio",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_uuid_any": [
+          "FEBE"
+        ]
+      },
+      "note": "Bose's service FEBE."
+    },
+    {
+      "id": "harman",
+      "name": "Harman audio device (JBL or Harman Kardon)",
+      "layer": "Audio",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FDDF"
+      },
+      "note": "Service data FDDF, a Harman number."
+    },
+    {
+      "id": "tuya",
+      "name": "Tuya smart-home device (plug, lamp or sensor)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "07D0"
+      },
+      "note": "Tuya's company number: one of the many brands built on Tuya's modules."
+    },
+    {
+      "id": "xiaomi-mibeacon",
+      "name": "Xiaomi Mi Home device (sensor, lamp, scooter or band)",
+      "layer": "Home & IoT",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FE95"
+      },
+      "note": "Service data FE95: Xiaomi's MiBeacon message."
+    },
+    {
+      "id": "midea",
+      "name": "Midea appliance (air conditioner or other)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "06A8"
+      },
+      "note": "Midea's company number."
+    },
+    {
+      "id": "irobot",
+      "name": "iRobot vacuum (Roomba or Braava)",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0600"
+      },
+      "note": "iRobot's company number."
+    },
+    {
+      "id": "grundfos-data",
+      "name": "Grundfos pump",
+      "layer": "Home & IoT",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FE5D"
+      },
+      "note": "Service data FE5D, Grundfos' number."
+    },
+    {
+      "id": "zebra",
+      "name": "Zebra scanner or printer",
+      "layer": "Home & IoT",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_uuid_any": [
+          "FE79"
+        ]
+      },
+      "note": "Zebra's service FE79."
+    },
+    {
+      "id": "logitech",
+      "name": "Logitech mouse, keyboard or webcam",
+      "layer": "Home & IoT",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_uuid_any": [
+          "FE61"
+        ]
+      },
+      "note": "Logitech's service FE61."
+    },
+    {
+      "id": "amazon-alexa",
+      "name": "Amazon Alexa device or accessory",
+      "layer": "Home & IoT",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_uuid_any": [
+          "FE03"
+        ]
+      },
+      "note": "Amazon's service FE03: an Echo, or headphones and other accessories with Alexa built in."
+    },
+    {
+      "id": "danfoss",
+      "name": "Danfoss thermostat (DEVIreg, Eco or Ally)",
+      "layer": "Thermostat",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "042F"
+      },
+      "note": "Danfoss' company number. A DEVIreg floor-heating thermostat writes its model into the data."
+    },
+    {
+      "id": "assa-abloy",
+      "name": "ASSA ABLOY / HID door reader or mobile key (Seos)",
+      "layer": "Smart lock",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "012E"
+      },
+      "note": "ASSA ABLOY's company number: an access-control reader, or a phone that offers a mobile key."
+    },
+    {
+      "id": "salto",
+      "name": "SALTO door lock or reader",
+      "layer": "Smart lock",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0199"
+      },
+      "note": "SALTO's company number."
+    },
+    {
+      "id": "bitwards",
+      "name": "Bitwards mobile-key door reader",
+      "layer": "Smart lock",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "uuid128_any": [
+          "00006900-0000-4000-4249-545741524453"
+        ]
+      },
+      "note": "A 128-bit service whose last bytes spell BITWARDS: a door reader that is opened with a phone."
+    },
+    {
+      "id": "volkswagen",
+      "name": "Volkswagen car (phone-as-key or hotspot service)",
+      "layer": "Vehicle",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FE31"
+      },
+      "note": "Service data FE31, Volkswagen's number."
+    },
+    {
+      "id": "meta",
+      "name": "Meta device (Quest headset or Ray-Ban glasses)",
+      "layer": "Glasses & VR",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "058E"
+      },
+      "note": "Meta's company number, the same for the Quest headsets and the camera glasses."
+    },
+    {
+      "id": "aruba-ap",
+      "name": "Aruba (HPE) Wi-Fi access point: its Bluetooth radio",
+      "layer": "Beacon",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "mfg": "011B"
+      },
+      "note": "Hewlett Packard Enterprise's company number. Aruba access points of an office or campus Wi-Fi also carry a Bluetooth radio that advertises all the time."
+    },
+    {
+      "id": "ruuvi-data",
+      "name": "Ruuvi sensor (RuuviTag or Ruuvi Air)",
+      "layer": "Sensor",
+      "confidence": "high",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0499"
+      },
+      "note": "Ruuvi's company number."
+    },
+    {
+      "id": "ble-midi",
+      "name": "Musical instrument or controller (Bluetooth MIDI)",
+      "layer": "Audio",
+      "confidence": "high",
+      "match": {
+        "kind": "BLE",
+        "uuid128_any": [
+          "03B80E5A-EDE8-4B33-A751-6CE34EC4C700"
+        ]
+      },
+      "note": "The standard Bluetooth MIDI service: a digital piano, keyboard or controller."
+    },
+    {
+      "id": "ublox-serial",
+      "name": "Device with a u-blox serial module (its name tells what it is)",
+      "layer": "",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "uuid128_any": [
+          "2456E1B9-26E2-8F83-E744-F34F01E9D701"
+        ]
+      },
+      "note": "The serial-port service of u-blox Bluetooth modules, built into many kinds of machines and chargers. Radios with this service are not the same kind of device."
+    },
+    {
+      "id": "huawei-fdee",
+      "name": "Huawei device (service FDEE)",
+      "layer": "",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "service_data_uuid": "FDEE"
+      },
+      "note": "Service data FDEE, a Huawei number, on a fixed address. What kind of device is not known."
+    },
+    {
+      "id": "company-zero",
+      "name": "Device with company number 0 (not a real maker's number)",
+      "layer": "",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "mfg": "0000"
+      },
+      "note": "Company number 0000 belongs to Ericsson on paper, but it is what a device sends when its maker never set a number. Low-cost modules do this.",
+      "company": "(company number 0000: left unset by the maker)"
+    },
+    {
       "id": "oneplus",
       "name": "OnePlus device (phone or earbuds)",
       "layer": "Android / Google",
@@ -1065,6 +1704,17 @@
         "kind": "BLE",
         "service_data_uuid": "FE9F"
       }
+    },
+    {
+      "id": "google-mfg",
+      "name": "Google device (Pixel, Nest or Chromecast)",
+      "layer": "Android / Google",
+      "confidence": "low",
+      "match": {
+        "kind": "BLE",
+        "mfg": "00E0"
+      },
+      "note": "Google's company number."
     }
   ]
 }

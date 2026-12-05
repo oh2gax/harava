@@ -46,7 +46,7 @@ It runs on your own computer (open, no sign-in) or on a server behind nginx with
 - **Map** — the phone's path and one pin per radio at the place where it was heard loudest; icon pins for glasses, trackers, surveillance, police, drones and hacking tools; a pulsing ring for a tracker separated from its owner.
 - **Timeline** of hears and new radios per 10 minutes, also for one kind of device (e.g. *Glasses & VR only*).
 - **Device layers** — one per Fieldwatch signature class, grouped as Watch list, Personal, Places & things and Background.
-- **Devices list** with search, filters, sorting and CSV export; tags for radios that **travelled** with you (*at N stops*, or only on the *same road*), **separated** trackers, **sit only** radios and Ruuvi temperatures.
+- **Devices list** with search, filters, sorting and CSV export; tags for radios that **travelled** with you (*at N stops*, *rode along* = on the same road and close, or only on the *same road*), **separated** trackers, **sit only** radios and Ruuvi temperatures.
 - **Harava's own identification database** — the Bluetooth SIG numbers and its own rules name radios Fieldwatch leaves *Unidentified* (97 % of them in the author's data), and join the changing addresses of one device into one row.
 - **My devices** — hide your own router, PC, phone and sensors from the analysis.
 - **Phone check** — is every phone in the box next to the teacher's phone?
@@ -290,7 +290,7 @@ It shows the new commits and changed files and asks `Update to <hash>? [y/N]`. A
 | Page | What it does |
 |------|--------------|
 | **Map** | The phone's path and one pin per radio, at the place it was heard loudest. Filled pins are Bluetooth and rings are Wi-Fi; bigger means louder, and the colour shows the layer. Click a pin for the radio's details, its RSSI over time and every place it was heard. The timeline at the top shows hears and new radios per 10 min; click a bar to zoom in. Its **Show** selector limits the graph to one kind of device. |
-| **Devices** | Sortable table of all radios with filters and CSV export. Tags mark *at N stops* and *same road* (travelled), *separated* trackers, *sit only*, *N addr.* (one device, many addresses) and Ruuvi temperatures. **＋** marks a radio as one of *My devices*. |
+| **Devices** | Sortable table of all radios with filters and CSV export. Tags mark *at N stops*, *rode along* and *same road* (travelled), *separated* trackers, *sit only*, *N addr.* (one device, many addresses) and Ruuvi temperatures. **＋** marks a radio as one of *My devices*. |
 | **Phone check** | The classroom phone-box check (below). |
 | **🔎 Identification** | How much Harava's own database identifies, which rules matched, and the most common advertisements that are still unknown. |
 | **Imports** | Drop files or a .zip (or **Scan folder**: every new `.csv` / `.jsonl` / `.kml` in `data/`, oldest first). Each file shows its owner and phone, what it brought, what it covers and whom it is shared with; switch it off, share, re-read or delete it. Coverage bars over time. |
@@ -349,6 +349,8 @@ It uses the same sign-in, permissions and data as the full site, and *Mask addre
 
 A repeated row keeps the richer value (the JSON lines export has the full raw data; the CSV cuts it). The very same file again is skipped. A KML has one point per radio, so a KML of the same phone and time as a log or Sit is switched off. *Delete* removes an import and only the rows no other import contains. *Re-read* reads the kept original (`archive/<user>/<sha1>.<ext>.gz`, `keep_originals = true`) again. The **coverage** bars on the Imports page show every import over time; a click analyses its days. **Until** under *Day* analyses several days at once.
 
+**Fieldwatch's Collection export** (Fieldwatch 1.2.4 on: *Sit export → Collection — JSON lines*) is an import of its own without radios: the stretches of a Sit when Bluetooth, Wi-Fi or GPS was not collecting, with Fieldwatch's reason. The timeline shows them as strips (`/api/timeline` → `collection`). It does not know the Bluetooth pauses of a dark screen (Android parks that scan silently); Harava works those out from the data. A log of Fieldwatch 1.2.4 or newer also tells how each advertisement was sent; Harava keeps whether the radio is connectable, its Tx power, extended or long-range advertising and whether the advertisement was cut short (`hears.adv`), and shows them in the Selected radio panel.
+
 **Phones.** Choose the phone (*Phone*, **＋** adds one) before importing. Two phones that hear the same radio stay two observations, and the radio gets an **N phones** tag.
 
 **Whose data.** Every import belongs to the user who imported it. *Whose data* (sidebar and phone app) chooses what all pages show: *My data + shared with me* (default), *My data only*, one user's data, or *All users* (admins). The owner shares an import with all users or chosen users (*Share*); others can look but not switch, re-read or delete it. My devices are personal; the identification database and the Workbench are shared. Data imported before there were any users (the desktop) belongs to the first admin.
@@ -362,7 +364,7 @@ Fieldwatch's signatures name only part of what it hears; in the author's log of 
 | File | What it holds |
 |------|---------------|
 | `ids/bt_assigned_numbers.json` | The Bluetooth SIG *Assigned Numbers*: 4,065 company identifiers, 819 service and member UUIDs, 51 advertising data types. Refresh with `python tools/update_bt_numbers.py` (downloads from the SIG's public repository on bitbucket.org). |
-| `ids/harava_ids.json` | Harava's own rules, tried in order (the first match wins). A rule can match the radio kind, a name (regular expression), the company number, the start of the manufacturer data, an AD type and the start of its data, service data, 16-bit or 128-bit services. The file starts with a description of every field. |
+| `ids/harava_ids.json` | Harava's own rules, tried in order (the first match wins). A rule can match the radio kind, a name (regular expression), the company number, the start of the manufacturer data, an AD type and the start of its data, service data, 16-bit or 128-bit services. A rule gives a layer to a radio that Fieldwatch left Unidentified; a rule marked `override` also corrects the layer of a signature (never on a watch-list layer). The file starts with a description of every field. |
 
 It recognises among others: Bluetooth Mesh devices (not set up / set up), EV charging points that advertise as Mesh devices named *Charge*, Philips Hue and other Signify lighting, LE Audio, heart-rate sensors, Apple Continuity messages (AirPods, iPhone / iPad / Mac, Handoff, AirPlay, AirDrop, HomeKit …), Samsung Galaxy devices, Windows PCs, Google services, Oral-B toothbrushes, OnePlus, EcoFlow, Ruuvi, TVs, audio devices and wearables.
 
@@ -432,7 +434,7 @@ Keep the window short (phones change their address about every 15 minutes), use 
 | `require_login` | `false` | `true`: refuse to start without users (use it on a server) |
 | `behind_proxy` | `false` | `true` behind nginx with HTTPS: trust `X-Forwarded-*`, HTTPS-only cookies |
 | `session_days` | `30` | how long *Keep me signed in* lasts |
-| `keep_originals` | `true` | keep a compressed copy of every uploaded export in `archive/` (for *Re-read*) |
+| `keep_originals` | `true` | keep a compressed copy of every uploaded export in `archive/` (for *Re-read* and *Download*) |
 | `max_upload_mb` | `100` | the largest upload in MB (a zip: also each export inside it). An import needs about 15 times the file's size in memory for a moment, so use less on a small server, e.g. `25` |
 
 Command line: `python harava.py` (start), `--no-browser` (do not open a browser), `--add-admin` (add an admin or reset a password).
@@ -469,7 +471,7 @@ ids/                      identification database: harava_ids.json, bt_assigned_
                           (+ local_rules.json: Workbench rules on a server, not in git)
 tools/update_bt_numbers.py  downloads the newest Bluetooth SIG lists into ids/
 tools/update_fieldwatch_signatures.py  refreshes signature_classes.json from Fieldwatch's catalog (--check: only tell what changed)
-signature_classes.json    Fieldwatch signature name -> class (from the Fieldwatch repository, MIT)
+signature_classes.json    Fieldwatch signature name -> class, catalog id and Fieldwatch's description (from the Fieldwatch repository, MIT)
 doc/                      guides (PDF), whats_new.md, guides.json, src/ (LaTeX + screenshots)
 tests/test_harava.py      automated tests (python -m unittest discover -s tests)
 deploy/harava.service     systemd unit for a server
@@ -489,7 +491,7 @@ Local only, never in git: `config.ini`, `api_keys.py`, `harava.db` (radio data),
 python -m unittest discover -s tests -v
 ```
 
-About seventy tests with Python's own `unittest`, done in a second or two. They use made-up radios in a temporary database, so your `harava.db`, users, `archive/` and local rules are not touched. They cover the importers, both forms of Fieldwatch's `raw` field (before and from 1.1.43), the Find My and Ruuvi decoders, the identification database (every rule well formed), the layers (every Fieldwatch class has a layer, every layer a colour), storing without duplicates, the linking of changing addresses, stops and travel, the upload limits, the CSV export and the sign-in guard.
+More than eighty tests with Python's own `unittest`, done in a second or two. They use made-up radios in a temporary database, so your `harava.db`, users, `archive/` and local rules are not touched. They cover the importers, both forms of Fieldwatch's `raw` field (before and from 1.1.43), the Find My and Ruuvi decoders, the identification database (every rule well formed), the layers (every Fieldwatch class has a layer, every layer a colour), storing without duplicates, the linking of changing addresses, stops and travel, the upload limits, the CSV export and the sign-in guard.
 
 **After a Fieldwatch update**, put a fresh log export into `data/` and run the tests. The `LocalExports` tests read the newest real exports there and compare Fieldwatch's own signatures with what Harava decodes from the same rows (Ruuvi temperatures, Find My messages, the log's columns, signature names). If Fieldwatch has changed its log format, they fail and tell which check — before the change distorts results. Without exports in `data/` these tests are skipped.
 
@@ -504,6 +506,7 @@ All routes need a sign-in once users exist (otherwise `401`), and the routes tha
 | GET | `/api/people` | View only | users to share with (names only) |
 | GET, POST | `/api/collectors` | View only / Analyze | your phones / add one (`{"name"}`) |
 | POST | `/api/imports/<id>/share`, `/api/imports/<id>/reread` | Analyze (owner or admin) | share (`{"shared": "*" \| [ids] \| ""}`), read the kept original again |
+| GET | `/api/imports/<id>/original` | Analyze (owner or admin) | the original file of an import, as a download |
 | GET | `/api/export.csv` | View only | the Devices list as CSV |
 | POST | `/api/import` (multipart `files`, `.zip` too, optional `collector`), `/api/scan` | Analyze (scan: admin) | import uploaded files / the watch folder |
 | POST, DELETE | `/api/imports/<id>/toggle`, `/api/imports/<id>` | Analyze (owner or admin) | switch or delete an import |

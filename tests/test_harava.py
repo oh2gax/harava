@@ -359,9 +359,11 @@ class Rules(TempStore):
         self.assertNotEqual(other["layer"], "EV charger")
 
     def test_company_only(self):
-        hv = H.identify("BLE", "", "499", RUUVI, "")
+        hv = H.identify("BLE", "", "59", "02010605FF59000102", "")       # a company no rule knows more about
         self.assertEqual(hv["id"], "company")
-        self.assertIn("Ruuvi", hv["company"])
+        self.assertIn("Nordic", hv["company"])
+        hv = H.identify("BLE", "", "499", RUUVI, "")                     # Ruuvi has a rule of its own now
+        self.assertEqual((hv["id"], hv["layer"]), ("ruuvi-data", "Sensor"))
 
     def test_rules_of_the_road(self):
         for name, want, layer in (("ECO16BT 1a2b3c", "name-ensto-thermostat", "Thermostat"),
@@ -403,6 +405,46 @@ class Rules(TempStore):
         self.assertEqual((pc["id"], pc["layer"]), ("windows-3e1d", "Windows PC"))
         phone = H.identify("BLE", "4", "4C", "1005011C0A0B0C", svc)
         self.assertEqual((phone["id"], phone["layer"], phone["confidence"]), ("phone-link-iphone", "Apple device", "low"))
+
+    def test_rules_of_december(self):
+        for name, want, layer in (("ActiveA 1B0A D8", "name-helvar-activeahead", "Home & IoT"),
+                                  ("ZPR259670 226", "name-zaptec", "EV charger"),
+                                  ("ZPG061163", "name-zaptec", "EV charger"),
+                                  ("EVB-P21201505", "name-evbox", "EV charger"),
+                                  ("BYD BLE3", "name-byd", "Vehicle"),
+                                  ("KIHO864259063241019_LE", "name-kiho", "Vehicle"),
+                                  ("CATBTNT-07 KE550076", "name-caterpillar", "Vehicle"),
+                                  ("Flare RT", "name-bontrager-light", "Vehicle"),
+                                  ("ECO10BTW 34f4a6", "name-ensto-thermostat", "Thermostat"),
+                                  ("EPHE5-BT 0dfee3", "name-ensto-thermostat", "Thermostat"),
+                                  ("ECO16BT 1142ae", "name-ensto-thermostat", "Thermostat"),
+                                  ("Govee_H6047_664C", "name-govee", "Home & IoT"),
+                                  ("tcl_B14S45H0_2417", "name-tcl", "TV & media"),
+                                  ("LE_WH-CH720N", "name-audio", "Audio"),
+                                  ("LG S70TR(8F)", "name-audio", "Audio"),
+                                  ("OpenFit Air by Shokz", "name-audio", "Audio"),
+                                  ("Empty Example", "name-devkit-example", "")):
+            hv = H.identify("BLE", name, "", "", "")
+            self.assertEqual((hv["id"], hv["layer"]), (want, layer), name)
+        for raw, uuids, mfg, want, layer in (
+                ("1E16F1FE0B7D19FFFFF58329EE23AF822E2E5432F3F3B69DE388EC58578806", "FEF1", "", "csrmesh-packet", "Home & IoT"),
+                ("0201060303F1FE", "FEF1", "", "csrmesh-node", "Home & IoT"),
+                ("020102030369FD171669FD1020828C883A8E5AD5DFF9B8EB52001E6B61B99B", "FD69", "", "samsung-fd69", "Samsung"),
+                ("02010603032CFE06162CFE004002", "FE2C", "", "fast-pair", "Phone / PC"),
+                ("0201060303AAFE1516AAFE40" + "11" * 16, "FEAA", "", "google-find-hub", "Tracker"),
+                ("0201060303AAFE1116AAFE00" + "11" * 12, "FEAA", "", "eddystone", "Beacon"),
+                ("0201060716B2FC0102030405", "FCB2", "", "dult-tracker", "Tracker"),
+                ("02010616FF1B0108F1977AA01AF02941868301000036E70000FF", "", "11B", "aruba-ap", "Beacon"),
+                ("02010606FF2F04400602", "", "42F", "danfoss", "Thermostat"),
+                ("02010605FF00003130", "", "0", "company-zero", ""),
+                ("02010606FFE000010203", "", "E0", "google-mfg", "Android / Google")):
+            hv = H.identify("BLE", "", mfg, raw, uuids)
+            self.assertEqual((hv["id"], hv["layer"]), (want, layer), want)
+        self.assertNotEqual(H.identify("BLE", "", "0", "02010605FF00003130", "")["company"], "Ericsson AB")
+        # Wi-Fi: a car's own network and a phone's hotspot, by the network's name
+        self.assertEqual(H.identify("WIFI", "AndroidAuto_1a2b", "", "", "")["id"], "wifi-car")
+        self.assertEqual(H.identify("WIFI", "Galaxy A54 5G 1234", "", "", "")["id"], "wifi-phone-hotspot")
+        self.assertIsNone(H.identify("WIFI", "Koti_1234", "", "", ""))
 
     def test_ibeacon_is_not_apple(self):
         frame = "0215" + "AB" * 16 + "00010002C5"
@@ -526,11 +568,136 @@ class Store(TempStore):
         self.assertEqual((findmy["category"], findmy["ident_id"], findmy["reclass"]),
                          ("Apple device", "findmy-apple-device", "Tracker"))
 
+    COLL = (b'{"radio":"ble","start":1795500000000,"end":1795500600000,"state":"blocked","reason":"radio_off"}\n'
+            b'{"radio":"gnss","start":1795500100000,"end":1795500400000,"state":"waiting","reason":"no_fix"}\n'
+            b'{"radio":"wifi","start":1795500700000,"end":1795500760000,"state":"waiting_on_android","reason":""}\n')
+
+    def test_collection_export(self):
+        """Fieldwatch's Collection export: an import of its own that holds stretches, no radios."""
+        r = H.import_bytes("fieldwatch-sit-collection-walk-20261124-101500.jsonl", self.COLL, None, 0, None)
+        self.assertEqual((r["status"], r["type"], r["rows"]), ("imported", "collection", 3))
+        self.assertIn("Bluetooth 10 min", r["note"])
+        self.assertEqual(H.import_bytes("again.jsonl", self.COLL, None, 0, None)["verdict"], "duplicate")
+        # a later export of the same sit: the Bluetooth stretch is longer by then, and is one stretch
+        later = self.COLL.replace(b'"end":1795500600000', b'"end":1795500900000')
+        self.assertEqual(H.import_bytes("later.jsonl", later, None, 0, None)["status"], "imported")
+        with H.db() as con:
+            spans = H.collection_spans(con, ids=H.all_active_ids(con))
+            ids = [x[0] for x in con.execute("SELECT id FROM imports ORDER BY id")]
+        self.assertEqual([(x["radio"], x["from"], x["to"], x["text"]) for x in spans], [
+            ("ble", 1795500000000, 1795500900000, "switched off on the phone"),
+            ("gnss", 1795500100000, 1795500400000, "no position fix"),
+            ("wifi", 1795500700000, 1795500760000, "Android refused the scans")])
+        self.assertEqual(self.devices(), [])                                 # no radios came with it
+        tl = H.app.test_client().get("/api/timeline").get_json()
+        self.assertEqual([c["name"] for c in tl["collection"]], ["Bluetooth", "GPS", "Wi-Fi"])
+        H.delete_import(ids[1])
+        with H.db() as con:
+            spans = H.collection_spans(con, ids=H.all_active_ids(con))
+            self.assertEqual(spans[0]["to"], 1795500600000)
+            self.assertEqual(H.collection_spans(con, 1795500650000, 1795500800000, ids=H.all_active_ids(con))[0]["radio"], "wifi")
+            con.execute("UPDATE imports SET active=0")
+            self.assertEqual(H.collection_spans(con, ids=H.all_active_ids(con)), [])
+
+    def test_collection_lines_are_checked(self):
+        self.assertEqual(H.parse_collection('{"radio":"ble","start":5,"end":9,"state":"<b>","reason":"x"}\n'), [])
+        self.assertEqual(H.parse_collection('{"radio":"nfc","start":5,"end":9,"state":"stopped","reason":""}\n'), [])
+        self.assertEqual(H.parse_collection('{"radio":"ble","start":9,"end":5,"state":"stopped","reason":""}\n'), [])
+        self.assertEqual(H.parse_collection('{"mac":"02:00:00:00:00:01","radio":"ble","state":"x","start":1,"end":2}\n'), [])
+        got = H.parse_collection('{"radio":"ble","start":5,"end":9,"state":"new_state","reason":"<i>"}\n')
+        self.assertEqual((got[0]["state"], got[0]["reason"]), ("new_state", ""))
+        self.assertEqual(H.coll_text("new_state", ""), "new state")        # a state Harava has no words for yet
+        self.assertEqual(H.coll_text("stopped", "stopped"), "Fieldwatch was not scanning")
+
+    def test_an_export_without_radios_is_named(self):
+        bad = b'{"radio":"ble","start":"?","end":"?","state":"stopped","reason":""}\n'
+        r = H.import_bytes("fieldwatch-sit-collection-20261203-101500.jsonl", bad, None, 0, None)
+        self.assertEqual(r["status"], "error")
+        self.assertIn("Collection export", r["reason"])
+        wigle = b"WigleWifi-1.4,appRelease=Fieldwatch 1.2.5\nMAC,SSID,AuthMode,FirstSeen,Channel,RSSI\n"
+        self.assertIn("WiGLE", H.import_bytes("fieldwatch-sit-wigle-x.csv", wigle, None, 0, None)["reason"])
+        self.assertEqual(H.import_bytes("empty.csv", b"hello\n", None, 0, None)["reason"], "no Fieldwatch rows found")
+
+    ADV_HEAD = LOG_HEADER + ",mfg_hex,adv_sid,adv_type,adv_data,adv_phy,adv_phy2,adv_connectable,adv_tx,adv_periodic,adv_elapsed_ns,adv_record,adv_periodic_raw"
+
+    def test_log_of_fieldwatch_124_with_its_new_columns(self):
+        """From 1.2.4 a log row has twelve more columns at its end: how the advertisement was sent."""
+        self.assertEqual(self.ADV_HEAD, LOG_HEADER + "," + ",".join(H.CSV_EXTRA))
+        old = log_row(T0, "BLE", "02:00:00:00:00:31", "Tag one", -71, "Tile Trackers", "59", "02010605FF59000102")
+        new = old + ",59000102,0,extended,cut short,LE Coded,LE 2M,yes,-4,100,123456789,yes,80"
+        a = H.parse_csv(LOG_HEADER + "\n" + old + "\n")[0]
+        b = H.parse_csv(self.ADV_HEAD + "\n" + new + "\n")[0]
+        self.assertEqual(b[0]["adv"], "c=1;tx=-4;x=1;cut=1;phy=Coded;phy2=2M;per=100")
+        self.assertEqual(a[0]["adv"], "")
+        self.assertEqual({k: v for k, v in a[0].items() if k != "adv"}, {k: v for k, v in b[0].items() if k != "adv"})
+        plain = H.parse_csv(self.ADV_HEAD + "\n" + old + ",59000102,,legacy,complete,LE 1M,,no,,,,yes,\n")[0]
+        self.assertEqual(plain[0]["adv"], "c=0")                             # the ordinary case is short
+        self.assertEqual(H.detect_type("fieldwatch-export-1.csv", self.ADV_HEAD + "\n" + new + "\n"), "csv")
+        # JSON lines says the same with true / false
+        line = json.dumps({"ts": T0, "kind": "BLE", "mac": "02:00:00:00:00:31", "rssi": -71, "adv_legacy": False,
+                           "adv_truncated": True, "adv_phy": "LE Coded", "adv_phy2": "LE 2M", "adv_connectable": True,
+                           "adv_tx": -4, "adv_periodic": 100.0})
+        self.assertEqual(H.parse_jsonl(line + "\n")[0][0]["adv"], b[0]["adv"])
+        # outside data: nothing but the expected words gets through
+        self.assertEqual(H.adv_field({"adv_connectable": "<b>", "adv_tx": "999", "adv_phy": "<script>"}), "")
+
+    def test_how_a_radio_advertises(self):
+        m1, m2, m3 = "02:00:00:00:00:41", "02:00:00:00:00:42", "02:00:00:00:00:43"
+        rows = [log_row(T0, "BLE", m1, "", -60, "", "59", "02010605FF59000102") + ",,,extended,complete,LE 1M,LE Coded,yes,-4,,,yes,",
+                log_row(T0 + 1000, "BLE", m1, "", -80, "", "59", "02010605FF59000102") + ",,,extended,complete,LE 1M,,no,-4,,,yes,",
+                log_row(T0, "BLE", m2, "", -70, "", "", "020106020AF8") + ",,,legacy,complete,LE 1M,,no,,,,yes,",
+                log_row(T0, "BLE", m3, "", -70, "", "", "020106")]
+        H.import_bytes("log.csv", (self.ADV_HEAD + "\n" + "\n".join(rows[:3]) + "\n" + rows[3] + ",,,,,,,,,,,,\n").encode(), None, 0, None)
+        a, b, c = self.device(m1), self.device(m2), self.device(m3)
+        self.assertEqual((a["connectable"], a["tx_power"], a["tx_from"], a["path_loss"], a["adv_ext"], a["phy"]),
+                         ("yes", -4, "scan", 56, True, "Coded"))
+        self.assertEqual(a["within_m"], 6.3)                                 # 56 dB of loss: at most about 6 m away
+        self.assertEqual((b["connectable"], b["tx_power"], b["tx_from"], b["path_loss"]), ("no", -8, "advert", 62))
+        self.assertEqual(b["within_m"], 13)                                  # two digits at most
+        self.assertEqual((c["connectable"], c["tx_power"], c["within_m"], c["adv_ext"]), ("", None, None, False))
+        import csv
+        out = {r["mac"]: r for r in csv.DictReader(io.StringIO(H.app.test_client().get("/api/export.csv").get_data(as_text=True)))}
+        self.assertEqual((out[m1]["connectable"], out[m1]["tx_power"]), ("yes", "-4"))
+
+    def test_a_later_export_fills_in_how_it_was_sent(self):
+        """The same row from a newer export (or a Re-read) adds the new columns to the stored row."""
+        old = log_row(T0, "BLE", "02:00:00:00:00:31", "Tag one", -71, "Tile Trackers", "59", "02010605FF59000102")
+        H.import_bytes("a.csv", log_csv([old]), None, 0, None)
+        r = H.import_bytes("b.csv", (self.ADV_HEAD + "\n" + old + ",,,legacy,complete,LE 1M,,yes,,,,yes,\n").encode(), None, 0, None)
+        self.assertEqual((r["new_rows"], r["known_rows"]), (0, 1))
+        self.assertEqual(self.device("02:00:00:00:00:31")["connectable"], "yes")
+
+    def test_a_database_from_before_gets_the_new_column(self):
+        with H.db() as con:
+            con.execute("ALTER TABLE hears DROP COLUMN adv")
+            con.execute("DROP TABLE collection")
+        H.init_db()
+        with H.db() as con:
+            self.assertIn("adv", {r[1] for r in con.execute("PRAGMA table_info(hears)")})
+            self.assertEqual(con.execute("SELECT COUNT(*) FROM collection").fetchone()[0], 0)
+
+    def test_signature_descriptions(self):
+        """Fieldwatch's own description of a signature comes with the radio's page."""
+        self.assertGreater(len(H.SIG_NOTES), 400)
+        self.assertFalse(set(H.SIG_NOTES) - set(H.SIG_CLASS))
+        self.assertTrue(H.SIG_NOTES["Apple AirTags"])                          # a retired name has its new name's text
+        H.import_bytes("log.csv", log_csv([log_row(T0, "BLE", "02:00:00:00:00:51", "x", -70, "Tile Trackers+Nope")]), None, 0, None)
+        d = H.app.test_client().get("/api/device?kind=BLE&mac=02:00:00:00:00:51").get_json()["device"]
+        self.assertEqual([n for n, _t in d["sig_notes"]], ["Tile Trackers"])
+        self.assertEqual(d["sig_notes"][0][1], H.SIG_NOTES["Tile Trackers"])
+
     def test_find_my_under_its_new_name(self):
         """Catalog 114 calls the signature "Find My (AirTag or other Apple)"; old logs keep "Apple AirTags"."""
         new = "Find My (AirTag or other Apple)"
-        self.assertIn(new, H.FINDMY_SIGS)
-        self.assertEqual(H.SIG_CLASS[new], "FINDER")
+        for n in ("Apple AirTags", new, "AirTag / Find My"):              # catalogs up to 113, 114-135, 136 on
+            self.assertIn(n, H.FINDMY_SIGS)
+            self.assertEqual(H.SIG_CLASS[n], "FINDER")
+            self.assertEqual(H.SIG_ID[n], "fleet-airtag")                    # the id stays through a rename
+        self.assertEqual(H.classify("Apple Device+AirTag / Find My", "", "BLE"), ("FINDER", "Tracker"))
+        # a name the table has not met yet is still taken for the Find My signature
+        self.assertTrue(H.is_findmy_sig("AirTag (Find My network)"))
+        self.assertEqual(H.classify("AirTag (Find My network)", "", "BLE"), ("FINDER", "Tracker"))
+        self.assertFalse(H.is_findmy_sig("Google Find Hub"))
         H.import_bytes("log.csv", log_csv([
             log_row(T0, "BLE", "02:00:00:00:00:0A", "", -80, "Apple Device+" + new, "4C", "121900" + KEY22 + "0100"),
             log_row(T0, "BLE", "02:00:00:00:00:0B", "", -80, new, "4C", "121910" + KEY22 + "0100")]), None, 0, None)
@@ -542,6 +709,17 @@ class Store(TempStore):
         H.import_bytes("fieldwatch-sit-test.csv", sit.encode(), None, 0, None)
         only = self.device("4A:00:00:00:00:6A")
         self.assertEqual((only["ident_id"], only["category"], only["reclass"]), ("findmy-unknown", "Apple device", "Tracker"))
+
+    def test_a_rule_may_correct_a_layer(self):
+        """A rule marked "override" wins over Fieldwatch's signature, but never takes a radio off the watch list."""
+        H.import_bytes("log.csv", log_csv([
+            log_row(T0, "BLE", "02:00:00:00:00:21", "DC 57", -80, "Garmin", "87", "02010605FF87000102"),
+            log_row(T0, "BLE", "02:00:00:00:00:22", "fenix 7", -80, "Garmin", "87", "02010605FF87000102"),
+            log_row(T0, "BLE", "02:00:00:00:00:23", "TCL S55H LE AUDIO", -80, "Tile Trackers", "", "020106")]), None, 0, None)
+        cam, watch, tag = (self.device("02:00:00:00:00:2" + n) for n in "123")
+        self.assertEqual((cam["category"], cam["ident_id"], cam["reclass"]), ("Vehicle", "garmin-dash-cam", "Wearable"))
+        self.assertEqual((watch["category"], watch["ident_id"], watch["reclass"]), ("Wearable", "garmin", ""))
+        self.assertEqual((tag["category"], tag["ident_id"]), ("Tracker", "name-tcl"))    # a tracker stays a tracker
 
     def test_a_real_tag_stays_a_tracker(self):
         H.import_bytes("log.csv", log_csv([log_row(T0, "BLE", "02:00:00:00:00:09", "", -80, "Apple AirTags", "4C",
@@ -840,6 +1018,52 @@ class Travel(TempStore):
             hears = H.query_hears(con, None, None, ids=H.all_active_ids(con))
         self.assertEqual(list(H.phone_stops(hears).values())[0]["from_sit"], 0)
 
+    def test_rode_along(self):
+        """Ten minutes at A, ten minutes of driving 6.6 km, ten minutes at B. Two radios are heard for the
+        whole drive and never at a stop: one close, one weak. A third is close, but only for two minutes."""
+        def pos(sec):
+            return f"{60.0 + 0.06 * min(max((sec - 600) / 600, 0), 1):.6f}", "25.000000"
+        near, weak, brief = "4A:00:00:00:00:1A", "4A:00:00:00:00:1B", "4A:00:00:00:00:1C"
+        rows = []
+        for sec in range(0, 1801, 30):
+            lat, lon = pos(sec)
+            rows.append(log_row(T0 + sec * 1000, "WIFI", "02:00:00:00:0E:01", "Net", -60, lat=lat, lon=lon))
+            if 630 <= sec <= 1170:
+                rows.append(log_row(T0 + sec * 1000, "BLE", near, "", -62, lat=lat, lon=lon))
+                rows.append(log_row(T0 + sec * 1000, "BLE", weak, "", -88, lat=lat, lon=lon))
+            if 630 <= sec <= 750:
+                rows.append(log_row(T0 + sec * 1000, "BLE", brief, "", -60, lat=lat, lon=lon))
+        H.import_bytes("log.csv", log_csv(rows), None, 0, None)
+        d = {x["mac"]: x for x in self.devices()}
+        self.assertEqual((d[near]["travel"], d[near]["along"], d[near]["along_min"], d[near]["along_rssi"]), ("road", True, 9, -62))
+        self.assertGreater(d[near]["along_km"], 5)
+        self.assertEqual((d[weak]["travel"], d[weak]["along"]), ("road", False))
+        self.assertEqual((d[brief]["travel"], d[brief]["along"]), ("road", False))
+        self.assertFalse(d[near]["companion"])                              # -62 is close, not on you
+        import csv
+        out = {r["mac"]: r for r in csv.DictReader(io.StringIO(H.app.test_client().get("/api/export.csv").get_data(as_text=True)))}
+        self.assertEqual((out[near]["along"], out[weak]["along"]), ("True", "False"))
+
+    def test_a_break_in_the_track_ends_the_stretch(self):
+        """Fieldwatch was closed for three hours. A radio heard once on the road before that and once after
+        it was not on the same road for three hours."""
+        late = 3 * 3600
+        rows = self.day()
+        for sec in range(0, 301, 30):                                    # afterwards: five more minutes of driving north
+            rows.append(log_row(T0 + (late + sec) * 1000, "WIFI", "02:00:00:00:0D:01", "Net-D", -60,
+                                lat=f"{60.03 + 0.0001 * sec:.6f}", lon="25.000000"))
+        v = "4A:00:00:00:00:0D"
+        rows.append(log_row(T0 + 1530 * 1000, "BLE", v, "", -90, lat="60.031000", lon="25.000000"))     # just after stop B
+        rows.append(log_row(T0 + (late + 240) * 1000, "BLE", v, "", -90, lat="60.054000", lon="25.000000"))
+        H.import_bytes("log.csv", log_csv(rows), None, 0, None)
+        with H.db() as con:
+            hears = H.query_hears(con, None, None, ids=H.all_active_ids(con))
+        ph = list(H.phone_stops(hears).values())[0]
+        self.assertEqual(len(ph["breaks"]), 1)
+        d = {x["mac"]: x for x in H.build_devices(hears)}
+        self.assertEqual(d[v]["travel"], "")
+        self.assertEqual(d[self.Y]["travel"], "road")                    # three minutes on the first drive: as before
+
     def walk(self):
         """Six minutes on foot, 330 m north, without a stop."""
         w, weak, fixed = "4A:00:00:00:00:51", "4A:00:00:00:00:52", "C4:00:00:00:00:53"
@@ -906,6 +1130,22 @@ class Web(TempStore):
     def upload(self, name, data, **kw):
         return self.c.post("/api/import", data={"files": (io.BytesIO(data), name)},
                            content_type="multipart/form-data", headers=kw.get("headers", self.ORIGIN))
+
+    def test_the_original_file_can_be_downloaded(self):
+        H.CFG["keep_originals"] = True
+        saved, H.HERE = H.HERE, self._tmp.name                        # the archive goes into the temporary folder
+        try:
+            data = log_csv([log_row(T0, "BLE", "02:00:00:00:00:61", "a,b")])
+            self.assertEqual(self.upload('fieldwatch "export" <1>.csv', data).status_code, 200)
+            with H.db() as con:
+                iid = con.execute("SELECT id FROM imports").fetchone()[0]
+            r = self.c.get(f"/api/imports/{iid}/original")
+            self.assertEqual((r.status_code, r.data), (200, data))
+            self.assertEqual(r.mimetype, "application/octet-stream")
+            self.assertRegex(r.headers["Content-Disposition"], r'^attachment; filename="[A-Za-z0-9._-]+"$')
+            self.assertEqual(self.c.get("/api/imports/9999/original").status_code, 404)
+        finally:
+            H.HERE = saved
 
     def test_pages_open(self):
         self.assertEqual(self.c.get("/healthz").status_code, 200)
@@ -1057,8 +1297,10 @@ class LocalExports(unittest.TestCase):
             head = data[:400].decode("utf-8", "replace").lstrip("\ufeff").splitlines()[0]
             if ftype == "csv" and head.lower().startswith("timestamp"):
                 with self.subTest(file=name):
-                    self.assertEqual([c.strip().lower() for c in head.split(",")], H.CSV_HEADER,
-                                     "Fieldwatch's log has new or renamed columns")
+                    cols = [c.strip().lower() for c in head.split(",")]
+                    self.assertEqual(cols[:len(H.CSV_HEADER)], H.CSV_HEADER, "Fieldwatch's log has renamed columns")
+                    self.assertFalse(set(cols[len(H.CSV_HEADER):]) - set(H.CSV_EXTRA),
+                                     "Fieldwatch's log has new columns: see whether Harava can use them")
 
     def test_signature_names_are_in_the_table(self):
         for name, ftype, data, hears in self.logs:

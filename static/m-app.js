@@ -469,9 +469,9 @@
     const sep = trk.filter(d => d.tracker_mode === 'separated').length;
     $('m-d-sep').textContent = sep ? `${sep} separated` : '';
     $('m-d-gl').textContent = n0(list.filter(d => d.category === 'Glasses & VR').length);
-    const onRoad = list.filter(d => d.travel === 'road').length;
+    const onRoad = list.filter(d => d.travel === 'road').length, along = list.filter(d => d.travel === 'road' && d.along).length;
     $('m-d-trav').textContent = n0(list.filter(d => d.travel === 'stops').length);
-    $('m-d-road').textContent = onRoad ? `+${onRoad} same road` : '';
+    $('m-d-road').textContent = [along ? `+${along} rode along` : '', onRoad - along ? `+${onRoad - along} same road` : ''].filter(Boolean).join(' ');
     const ts = list.map(d => d.first).filter(Boolean), te = list.map(d => d.last).filter(Boolean);
     $('m-d-span').textContent = ts.length ? `${fmtTime(Math.min(...ts)).slice(0, 5)}–${fmtTime(Math.max(...te)).slice(0, 5)}` : '—';
     const c = {}; list.forEach(d => { c[d.category] = (c[d.category] || 0) + 1; });
@@ -499,7 +499,7 @@
     $('m-tl-t').textContent = `Hears per ${bin || '10 min'}`;
     $('m-tl-sub').textContent = O.tlcat ? O.tlcat + ' only' : '';
     $('m-tl-note').innerHTML = [O.tlcat ? (tl.hears ? `${tl.hears} hear(s)` : '<span style="color:var(--amber)">none heard</span>') : '',
-      tl.sit_only ? `${tl.sit_only} only in Sit` : '', btGapNote(tl), logHoleNote(tl)].filter(Boolean).join(' · ');
+      tl.sit_only ? `${tl.sit_only} only in Sit` : '', btGapNote(tl), logHoleNote(tl), collNote(tl)].filter(Boolean).join(' · ');
     const labels = tl.bins.map(b => { const d = new Date(b.t); return tl.bin_ms >= 86400000 ? `${pad(d.getDate())}.${pad(d.getMonth() + 1)}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`; });
     const ax = axis();
     mkChart('m-tl-c', {
@@ -577,11 +577,12 @@
     $('m-dv-card').innerHTML = `
       <div class="m-dev-name">${CAT_ICON[d.category] ? CAT_ICON[d.category] + ' ' : ''}${esc(d.name || (d.kind === 'WIFI' ? '(hidden network)' : '(no name)'))}</div>
       <div class="m-dev-mac">${esc(d.mac)}</div>
-      <div class="m-pills"><span class="m-pill" style="background:${col}">${esc(d.category)}</span><span class="m-pill ghost">${d.kind === 'WIFI' ? 'Wi-Fi ' + esc(d.band || '') : 'Bluetooth LE'}</span>${d.travel === 'stops' ? `<span class="m-pill" style="background:#d97706">at ${d.travel_stops} stops with you</span>` : d.travel === 'road' ? '<span class="m-pill ghost">same road</span>' : ''}${d.tracker_mode ? `<span class="m-pill" style="background:${d.tracker_mode === 'separated' ? '#dc2626' : '#16a34a'}">${esc(d.tracker_mode)}</span>` : ''}</div>
+      <div class="m-pills"><span class="m-pill" style="background:${col}">${esc(d.category)}</span><span class="m-pill ghost">${d.kind === 'WIFI' ? 'Wi-Fi ' + esc(d.band || '') : 'Bluetooth LE'}</span>${travelPill(d, 'm-pill')}${d.tracker_mode ? `<span class="m-pill" style="background:${d.tracker_mode === 'separated' ? '#dc2626' : '#16a34a'}">${esc(d.tracker_mode)}</span>` : ''}</div>
       <div class="m-kv">
         ${d.ident ? `<span>Identified as</span><b class="id-${d.ident_conf === 'low' ? 'low' : 'high'}">${esc(d.ident)}${conf}</b>` : ''}
         ${d.company ? `<span>Company</span><b>${esc(d.company)}</b>` : ''}
         <span>Signatures</span><b>${esc(d.fleets || '–')}${d.reclass ? ' <span style="color:var(--text-muted);font-weight:400">· layer by Harava</span>' : ''}</b>
+        ${sigNotes(d) ? `<span></span><b class="sig-notes">${sigNotes(d)}</b>` : ''}
         <span>Vendor</span><b>${esc(d.vendor || '–')}</b>
         ${(d.group_size || 1) > 1 ? `<span>Same device</span><b>${d.group_size} addresses${d.group_name ? ' · ' + esc(d.group_name) : ''}</b>` : ''}
         ${d.sensor ? `<span>Sensor</span><b>${d.sensor.temp_c.toFixed(1)} °C · ${d.sensor.humidity.toFixed(0)} % · ${d.sensor.pressure_hpa} hPa · ${(d.sensor.battery_mv / 1000).toFixed(2)} V</b>` : ''}
@@ -589,8 +590,9 @@
         <span>First / last</span><b>${fmtTime(d.first)} – ${fmtTime(d.last)}</b>
         <span>RSSI max / med</span><b>${d.rssi_max ?? '?'} / ${d.rssi_med ?? '?'} dBm</b>
         ${d.kind === 'WIFI' ? `<span>Channel</span><b>${esc(d.channel)} · ${d.freq} MHz</b>` : ''}
+        ${airRows(d).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}
         <span>Places</span><b>${d.places} · spread ${fmtM(d.spread_m)}</b>
-        ${d.travel ? `<span>Travelled</span><b>${esc(travelText(d))}${travelWhen(d) ? `<br><small>at your stops ${esc(travelWhen(d))}</small>` : ''}${companionOffer(d) && !S.own.some(x => ownRuleHits(x, d)) ? `<br><small>${COMPANION_HINT}</small>` : ''}</b>` : ''}
+        ${d.travel ? `<span>Travelled</span><b>${esc(travelText(d))}${travelWhen(d) ? `<br><small>at your stops ${esc(travelWhen(d))}</small>` : ''}${d.along && d.travel === 'road' ? `<br><small>${esc(ALONG_HINT)}</small>` : ''}${companionOffer(d) && !S.own.some(x => ownRuleHits(x, d)) ? `<br><small>${COMPANION_HINT}</small>` : ''}</b>` : ''}
         ${d.mfg ? `<span>Company ID</span><b class="mono">0x${esc(d.mfg)}</b>` : ''}
         ${d.uuids ? `<span>Services</span><b class="mono">${esc(d.uuids.replace(/0000(\w{4})-0000-1000-8000-00805F9B34FB/gi, '$1'))}</b>` : ''}
         ${d.raw ? `<span>Raw</span><b class="mono">${esc(d.raw)}</b>` : ''}
@@ -846,7 +848,7 @@
           <small>${multi || !i.mine ? esc(i.owner_name) + ' · ' : ''}${esc(i.phone)}${i.shared_with ? ' · shared: ' + esc(i.shared_with) : ''}</small>
           ${i.note ? `<small style="color:var(--text-3)">${esc(i.note)}</small>` : ''}
           ${i.mine && ed(i) && !F.open ? `<select data-share="${i.id}" aria-label="Sharing"><option value="">Private</option><option value="*" ${i.shared_with === 'all users' ? 'selected' : ''}>Shared with all users</option>${i.shared_with && i.shared_with !== 'all users' ? '<option value="keep" selected>Shared with chosen users</option>' : ''}</select>` : ''}</div>
-        ${ed(i) ? `<div class="acts">${i.rereadable ? `<button type="button" class="app-btn" data-rr="${i.id}">Re-read</button>` : ''}<button type="button" class="app-btn del" data-del="${i.id}" data-name="${esc(i.filename)}">Delete</button></div>` : ''}</div>`).join('')
+        ${ed(i) ? `<div class="acts">${i.rereadable ? `<button type="button" class="app-btn" data-rr="${i.id}">Re-read</button><a class="app-btn" href="/api/imports/${Number(i.id)}/original" download>Download</a>` : ''}<button type="button" class="app-btn del" data-del="${i.id}" data-name="${esc(i.filename)}">Delete</button></div>` : ''}</div>`).join('')
       || '<div class="m-empty">Nothing imported yet.</div>';
     $('m-imp-list').querySelectorAll('input[data-id]').forEach(cb => cb.addEventListener('change', async () => {
       try { await api(`/api/imports/${cb.dataset.id}/toggle`, { method: 'POST' }); S.loadedFor = null; await loadSummary(); loadImports(); } catch (e) { toast(e.message); }
@@ -869,7 +871,7 @@
     $('m-cov-card').hidden = !xs.length;
     if (!xs.length) return;
     const lo = Math.min(...xs.map(i => i.first_ts)), hi = Math.max(...xs.map(i => i.last_ts)), span = Math.max(1, hi - lo);
-    const ty = i => !i.active ? 't-off' : i.ftype === 'sit' ? 't-sit' : i.ftype === 'kml' ? 't-kml' : 't-log';
+    const ty = i => !i.active ? 't-off' : i.ftype === 'sit' ? 't-sit' : i.ftype === 'kml' ? 't-kml' : i.ftype === 'collection' ? 't-coll' : 't-log';
     $('m-cov').innerHTML = xs.map(i => `<div class="m-cov-row" data-id="${i.id}"><small>${esc(i.filename)}</small>
         <div class="m-cov-track"><div class="m-cov-bar ${ty(i)}${i.verdict === 'duplicate' ? ' dup' : ''}" style="left:${(100 * (i.first_ts - lo) / span).toFixed(2)}%;width:${(100 * (i.last_ts - i.first_ts) / span).toFixed(2)}%"></div></div></div>`).join('') +
       `<div class="m-cov-axis"><span>${fmtTime(lo, true).slice(5, 16)}</span><span>${fmtTime(hi, true).slice(5, 16)}</span></div>`;

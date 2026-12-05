@@ -395,3 +395,21 @@ table.grid td.acts .btn { padding: 2px 8px; font-size: 11.5px; }
 .share-card { max-width: 420px; height: auto; max-height: calc(100vh - 40px); }
 .share-card label { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: 13px; }
 .share-card .row-btns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+
+/* rode along: on the same road and close (between "same road" and "at N stops") */
+.tag.along { color: var(--amber); border-color: var(--amber); border-style: dashed; }
+.pill.along { background: transparent; color: var(--amber); border: 1px dashed var(--amber); font-weight: 600; }
+.mini-card small.along-n { color: var(--amber); }
+/* Fieldwatch's own account of when it was not collecting (Collection export) */
+.coll-note { color: var(--text-secondary); cursor: help; white-space: nowrap; }
+.t-coll { background: #64748b; }
+/* Fieldwatch's description of a signature, and how the radio advertises */
+.kv b.sig-notes { font-weight: 400; }
+.sig-note { color: var(--text-secondary); font-size: 11.5px; line-height: 1.35; margin: 0 0 3px; }
+.sig-note b { font-weight: 600; color: var(--text-primary); }
+.air-sub { color: var(--text-muted); font-weight: 400; }
+a.btn { text-decoration: none; display: inline-block; line-height: normal; }
+details.sig-note > summary { cursor: pointer; list-style: none; }
+details.sig-note > summary::-webkit-details-marker { display: none; }
+details.sig-note > summary i { color: var(--accent); font-style: normal; white-space: nowrap; }
+details.sig-note[open] > summary i { display: none; }
