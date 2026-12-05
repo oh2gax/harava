@@ -366,16 +366,16 @@ class Rules(TempStore):
         self.assertEqual((hv["id"], hv["layer"]), ("ruuvi-data", "Sensor"))
 
     def test_rules_of_the_road(self):
-        for name, want, layer in (("ECO16BT 1a2b3c", "name-ensto-thermostat", "Thermostat"),
-                                  ("SE5000-0001234567", "name-tachograph", "Vehicle"),
-                                  ("FMC130_1234567_LE", "name-teltonika", "Vehicle"),
+        for name, want, layer in (("ECO16BT 1a2b3c", "name-ensto-thermostat", "Heating & air"),
+                                  ("SE5000-0001234567", "name-tachograph", "Work vehicle"),
+                                  ("FMC130_1234567_LE", "name-teltonika", "Work vehicle"),
                                   ("OBDII", "name-obd", "Vehicle"),
-                                  ("Scooter1", "name-scooter", "Vehicle"),
+                                  ("Scooter1", "name-scooter", "Scooter & bike"),
                                   ("nut", "name-nut", "Tracker"),
                                   ("ET-2860 Series", "name-epson-printer", "Printer"),
                                   ("HD 450BT", "name-audio", "Audio"),
                                   ("HUAWEI Band 9-6B1", "name-wearable", "Wearable"),
-                                  ("L/A_MitsubishiAdp", "name-mitsubishi-ac", "Home & IoT")):
+                                  ("L/A_MitsubishiAdp", "name-mitsubishi-ac", "Heating & air")):
             hv = H.identify("BLE", name, "", "", "")
             self.assertEqual((hv["id"], hv["layer"]), (want, layer), name)
         self.assertNotEqual(H.classify("", "L/A_MitsubishiAdp", "BLE")[1], "Vehicle")     # an air conditioner
@@ -383,17 +383,17 @@ class Rules(TempStore):
         self.assertIsNone(H.identify("BLE", "Nutella jar", "", "", ""))
 
     def test_rules_of_12_november(self):
-        for name, want, layer in (("DTCO-1234567", "name-tachograph-vdo", "Vehicle"),
+        for name, want, layer in (("DTCO-1234567", "name-tachograph-vdo", "Work vehicle"),
                                   ("Saphe One+", "name-saphe", "Vehicle"),
                                   ("SwipBox", "name-swipbox", ""),
-                                  ("Grundfos", "name-grundfos", "Home & IoT"),
+                                  ("Grundfos", "name-grundfos", "Heating & air"),
                                   ("PINDORA_0012AB", "name-pindora", "Smart lock"),
                                   ("IOS-Vlink", "name-obd", "Vehicle"),
-                                  ("FMB1204:1234567_LE", "name-teltonika", "Vehicle"),
+                                  ("FMB1204:1234567_LE", "name-teltonika", "Work vehicle"),
                                   ("Poly VLegend 50", "name-audio", "Audio"),
                                   ("MOMENTUM 4", "name-audio", "Audio"),
                                   ("Gear S3 (5653) LE", "name-wearable", "Wearable"),
-                                  ("bDW Driver (Dim)", "name-casambi-bdw", "Home & IoT")):
+                                  ("bDW Driver (Dim)", "name-casambi-bdw", "Lighting")):
             hv = H.identify("BLE", name, "", "", "")
             self.assertEqual((hv["id"], hv["layer"]), (want, layer), name)
         # with its data, a Casambi lamp is found by the data (the surer rule), not by its name
@@ -407,18 +407,20 @@ class Rules(TempStore):
         self.assertEqual((phone["id"], phone["layer"], phone["confidence"]), ("phone-link-iphone", "Apple device", "low"))
 
     def test_rules_of_december(self):
-        for name, want, layer in (("ActiveA 1B0A D8", "name-helvar-activeahead", "Home & IoT"),
+        for name, want, layer in (("ActiveA 1B0A D8", "name-helvar-activeahead", "Lighting"),
                                   ("ZPR259670 226", "name-zaptec", "EV charger"),
                                   ("ZPG061163", "name-zaptec", "EV charger"),
                                   ("EVB-P21201505", "name-evbox", "EV charger"),
                                   ("BYD BLE3", "name-byd", "Vehicle"),
-                                  ("KIHO864259063241019_LE", "name-kiho", "Vehicle"),
-                                  ("CATBTNT-07 KE550076", "name-caterpillar", "Vehicle"),
-                                  ("Flare RT", "name-bontrager-light", "Vehicle"),
-                                  ("ECO10BTW 34f4a6", "name-ensto-thermostat", "Thermostat"),
-                                  ("EPHE5-BT 0dfee3", "name-ensto-thermostat", "Thermostat"),
-                                  ("ECO16BT 1142ae", "name-ensto-thermostat", "Thermostat"),
-                                  ("Govee_H6047_664C", "name-govee", "Home & IoT"),
+                                  ("KIHO864259063241019_LE", "name-kiho", "Work vehicle"),
+                                  ("CATBTNT-07 KE550076", "name-caterpillar", "Work vehicle"),
+                                  ("Flare RT", "name-bontrager-light", "Scooter & bike"),
+                                  ("ECO10BTW 34f4a6", "name-ensto-thermostat", "Heating & air"),
+                                  ("EPHE5-BT 0dfee3", "name-ensto-thermostat", "Heating & air"),
+                                  ("ECO16BT 1142ae", "name-ensto-thermostat", "Heating & air"),
+                                  ("Govee_H6047_664C", "name-govee-light", "Lighting"),
+                                  ("Govee_H5075_1A2B", "name-govee-sensor", "Sensor"),
+                                  ("Govee_H1234_00", "name-govee", "Home & IoT"),
                                   ("tcl_B14S45H0_2417", "name-tcl", "TV & media"),
                                   ("LE_WH-CH720N", "name-audio", "Audio"),
                                   ("LG S70TR(8F)", "name-audio", "Audio"),
@@ -427,15 +429,15 @@ class Rules(TempStore):
             hv = H.identify("BLE", name, "", "", "")
             self.assertEqual((hv["id"], hv["layer"]), (want, layer), name)
         for raw, uuids, mfg, want, layer in (
-                ("1E16F1FE0B7D19FFFFF58329EE23AF822E2E5432F3F3B69DE388EC58578806", "FEF1", "", "csrmesh-packet", "Home & IoT"),
-                ("0201060303F1FE", "FEF1", "", "csrmesh-node", "Home & IoT"),
+                ("1E16F1FE0B7D19FFFFF58329EE23AF822E2E5432F3F3B69DE388EC58578806", "FEF1", "", "csrmesh-packet", "Lighting"),
+                ("0201060303F1FE", "FEF1", "", "csrmesh-node", "Lighting"),
                 ("020102030369FD171669FD1020828C883A8E5AD5DFF9B8EB52001E6B61B99B", "FD69", "", "samsung-fd69", "Samsung"),
-                ("02010603032CFE06162CFE004002", "FE2C", "", "fast-pair", "Phone / PC"),
+                ("02010603032CFE06162CFE004002", "FE2C", "", "fast-pair", "Audio"),
                 ("0201060303AAFE1516AAFE40" + "11" * 16, "FEAA", "", "google-find-hub", "Tracker"),
                 ("0201060303AAFE1116AAFE00" + "11" * 12, "FEAA", "", "eddystone", "Beacon"),
                 ("0201060716B2FC0102030405", "FCB2", "", "dult-tracker", "Tracker"),
                 ("02010616FF1B0108F1977AA01AF02941868301000036E70000FF", "", "11B", "aruba-ap", "Beacon"),
-                ("02010606FF2F04400602", "", "42F", "danfoss", "Thermostat"),
+                ("02010606FF2F04400602", "", "42F", "danfoss", "Heating & air"),
                 ("02010605FF00003130", "", "0", "company-zero", ""),
                 ("02010606FFE000010203", "", "E0", "google-mfg", "Android / Google")):
             hv = H.identify("BLE", "", mfg, raw, uuids)
@@ -445,6 +447,34 @@ class Rules(TempStore):
         self.assertEqual(H.identify("WIFI", "AndroidAuto_1a2b", "", "", "")["id"], "wifi-car")
         self.assertEqual(H.identify("WIFI", "Galaxy A54 5G 1234", "", "", "")["id"], "wifi-phone-hotspot")
         self.assertIsNone(H.identify("WIFI", "Koti_1234", "", "", ""))
+
+    def test_layers_of_december(self):
+        """Lighting, Heating & air, Scooter & bike and Work vehicle: by Fieldwatch's signature or by a rule."""
+        for fleets, want in (("Philips Hue", "Lighting"), ("LEDnetWF", "Lighting"), ("Tuya", "Home & IoT"),
+                             ("Nest Thermostat", "Heating & air"), ("Midea", "Heating & air"), ("Grundfos", "Heating & air"),
+                             ("Segway-Ninebot", "Scooter & bike"), ("Volkswagen", "Vehicle"), ("Tesla", "Vehicle"),
+                             ("Samsara", "Work vehicle"), ("Caterpillar", "Work vehicle"), ("Type S LED", "Vehicle"),
+                             # Fast Pair is sent by the accessory, not by the phone
+                             ("Fast Pair", "Audio"), ("Fast Pair+JBL / Harman", "Audio"), ("Google", "Android / Google"),
+                             ("Fast Pair+Google Find Hub", "Tracker")):
+            self.assertEqual(H.classify(fleets, "", "BLE")[1], want, fleets)
+        for layer in ("Lighting", "Heating & air", "Scooter & bike", "Work vehicle"):
+            self.assertIn(layer, H.LAYERS)
+        self.assertNotIn("Thermostat", H.LAYERS)
+        js = open(os.path.join(ROOT, "static", "common.js"), encoding="utf-8").read()
+        self.assertNotIn("includes('Fast Pair')", js)                       # the Phone check no longer takes it for a phone
+        self.assertFalse({r.get("layer") for r in H.HV["rules"]} - set(H.LAYERS) - {"", None}, "a rule names a layer that is gone")
+
+    def test_a_layer_that_was_renamed(self):
+        """A local rule or a My-devices rule made before 5 Dec 2026 may still say Thermostat."""
+        with open(H.LOCAL_RULES, "w", encoding="utf-8") as fh:
+            json.dump({"rules": [{"id": "local-old", "name": "Old thermostat", "layer": "Thermostat", "confidence": "medium",
+                                  "match": {"kind": "BLE", "name_regex": "^OldThermo"}}]}, fh)
+        H.load_ids()
+        self.assertEqual(H.identify("BLE", "OldThermo 1", "", "", "")["layer"], "Heating & air")
+        with H.db() as con:
+            con.execute("INSERT INTO own_devices(owner_id, label, kind, match, value, created) VALUES (0,'x','BLE','companion','Thermostat','')")
+        self.assertEqual(H.app.test_client().get("/api/own").get_json()["own"][0]["value"], "Heating & air")
 
     def test_ibeacon_is_not_apple(self):
         frame = "0215" + "AB" * 16 + "00010002C5"

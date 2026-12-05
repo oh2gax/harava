@@ -3,8 +3,9 @@
 'use strict';
 
 // Device layers: one per Fieldwatch signature class (names match CLASS_CATEGORY in the server), plus
-// Harava's own splits (EXTRA_LAYERS in the server): of Home & IoT (TV & media, EV charger, Printer, Sensor)
-// and of Phone / PC (Apple device, Android / Google, Samsung, Windows PC).
+// Harava's own splits (EXTRA_LAYERS in the server): of Home & IoT (TV & media, EV charger, Printer, Sensor,
+// Lighting, and Heating & air together with Fieldwatch's thermostats), of Vehicle (Scooter & bike, Work
+// vehicle) and of Phone / PC (Apple device, Android / Google, Samsung, Windows PC).
 const PHONE_LAYERS = ['Phone / PC', 'Apple device', 'Android / Google', 'Samsung', 'Windows PC'];
 // Watch-list layers get an icon pin on the map so they stand out from the dots.
 const CAT = [
@@ -23,14 +24,17 @@ const CAT = [
     ['Personal', 'Wearable', '#c084fc'],
     ['Personal', 'Health', '#f472b6'],
     ['Places & things', 'Vehicle', '#f59e0b'],
+    ['Places & things', 'Work vehicle', '#9a3412'],
+    ['Places & things', 'Scooter & bike', '#fdba74'],
     ['Places & things', 'EV charger', '#0d9488'],
     ['Places & things', 'Camera', '#fbbf24'],
     ['Places & things', 'Smart lock', '#a3e635'],
     ['Places & things', 'Home & IoT', '#4ade80'],
+    ['Places & things', 'Lighting', '#fde047'],
     ['Places & things', 'TV & media', '#6366f1'],
     ['Places & things', 'Printer', '#db2777'],
     ['Places & things', 'Sensor', '#65a30d'],
-    ['Places & things', 'Thermostat', '#34d399'],
+    ['Places & things', 'Heating & air', '#34d399'],
     ['Places & things', 'Shelf label / sign', '#22d3ee'],
     ['Places & things', 'Beacon', '#2dd4bf'],
     ['Places & things', 'Mesh radio', '#facc15'],
@@ -297,7 +301,8 @@ function phoneType(d, opts) {
     if (f.includes('Microsoft Device')) return opts.ms ? 'Windows PC' : null;
     if (f.includes('Apple Device') || (d.mfg === '4C' && !f)) return 'Apple';
     if (d.mfg === '75') return 'Samsung';
-    if (f.includes('Google') || f.includes('Fast Pair')) return 'Android';
+    // (Google Fast Pair is sent by earbuds and headphones, not by the phone: such a radio is on Audio)
+    if (f.includes('Google')) return 'Android';
     if (f.includes('Phone hotspot')) return 'Phone';
     if (opts.unident && d.category === 'Unidentified' && (d.flags || '').includes('RAND')) return 'Unidentified';
     return null;

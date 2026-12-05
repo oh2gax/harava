@@ -85,6 +85,21 @@ Fieldwatch 1.2.1–1.2.5 (catalogs 119–141) and a snapshot with the days 13, 1
 - Tests: 8 more (92 in all; the rule kind and `along` at the stops level are checked inside two of them).
   User guide 1.10 (same day), Mobile guide 1.8.
 
+### Changed (fourth round, the same day: layers, asked by the user after the data check)
+- New layers in `EXTRA_LAYERS` and `CAT`: **Lighting** (`#fde047`), **Scooter & bike** (`#fdba74`),
+  **Work vehicle** (`#9a3412`). **Thermostat is now Heating & air** (`CLASS_CATEGORY["THERMOSTAT"]`, same
+  colour); `LAYER_ALIASES` maps the old name in local rules (`identify()`) and in My-devices rules of the
+  kinds `companion` / `along` (`/api/own`).
+- `SIG_LAYER`: 7 lighting signatures, 12 heating / air ones, 3 scooter ones, 14 work-vehicle ones, and
+  `Fast Pair` → Audio (Fieldwatch: PHONE). `ids/harava_ids.json` 2026-12-05.2, 144 rules: 31 rules moved
+  to the new layers; `name-govee-light` (H6 / H7 → Lighting) and `name-govee-sensor` (H5 → Sensor), both
+  `override`, before `name-govee`.
+- `phoneType()` no longer returns Android for a Fast Pair signature: Fast Pair is advertised by the
+  accessory. On the snapshot (addresses): Home & IoT → Lighting 571, → Heating & air 68; Vehicle →
+  Scooter & bike 160, → Work vehicle 81; Phone / PC → Audio 159; Thermostat → Heating & air 35. The
+  Phone check's Android count per day: 42→38, 71→66, 25→22, 35→25, 15→5, 34→17, 59→40, 60→37, 22→14, 52→18.
+- Tests: 2 more (94 in all).
+
 ### Not changed
 - Fieldwatch's log defect (`LogStore.kt`, `private var index = 0`) is in 1.2.5 as it was in 1.1.43.
 

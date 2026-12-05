@@ -278,7 +278,7 @@ CLASS_CATEGORY = {
     "CAMERA": "Camera",
     "LOCK": "Smart lock",
     "HOME": "Home & IoT",
-    "THERMOSTAT": "Thermostat",
+    "THERMOSTAT": "Heating & air",
     "SIGNAGE": "Shelf label / sign",
     "BEACON": "Beacon",
     "MESH": "Mesh radio",
@@ -290,8 +290,11 @@ CLASS_CATEGORY = {
 # under HOME, and every phone and computer under PHONE; Harava gives these signatures a layer by
 # name, and its own rules (ids/harava_ids.json) name the same layers. Everything else of the class
 # stays on Home & IoT or Phone / PC.
-EXTRA_LAYERS = ["TV & media", "EV charger", "Printer", "Sensor",
+EXTRA_LAYERS = ["TV & media", "EV charger", "Printer", "Sensor", "Lighting", "Scooter & bike", "Work vehicle",
                 "Apple device", "Android / Google", "Samsung", "Windows PC"]
+# A layer that had another name before (a local rule or a My-devices rule may still say the old one).
+# "Thermostat" became "Heating & air" on 5 Dec 2026, when air conditioners, pumps and fans joined it.
+LAYER_ALIASES = {"Thermostat": "Heating & air"}
 PHONE_LAYERS = ["Phone / PC", "Apple device", "Android / Google", "Samsung", "Windows PC"]
 SIG_LAYER = {
     "Apple Device": "Apple device", "Google": "Android / Google", "Microsoft Device": "Windows PC",
@@ -300,6 +303,25 @@ SIG_LAYER = {
     "HP": "Printer", "Epson": "Printer", "Brother": "Printer", "Star Micronics": "Printer", "Kodak": "Printer",
     "Ruuvi": "Sensor", "Blue Maestro": "Sensor", "SensorPush": "Sensor", "RadiaCode": "Sensor",
     "BTHome": "Sensor", "ThermoPro": "Sensor", "Onset": "Sensor",
+    # lamps and lighting controls (Fieldwatch: HOME)
+    "Acuity lighting": "Lighting", "ELK LED strip": "Lighting", "LEDnetWF": "Lighting", "MELK": "Lighting",
+    "NEEWER": "Lighting", "Philips Hue": "Lighting", "Triones": "Lighting",
+    # heating, cooling and air (Fieldwatch: HOME; its THERMOSTAT class is on the same layer)
+    "Dreo": "Heating & air", "Gree": "Heating & air", "Grundfos": "Heating & air", "Haiku Fan": "Heating & air",
+    "Johnson Controls": "Heating & air", "Levoit": "Heating & air", "Midea": "Heating & air",
+    "Mini-Atmosphere": "Heating & air", "Modern Forms": "Heating & air", "QuietCool": "Heating & air",
+    "Rinnai": "Heating & air", "Winix": "Heating & air",
+    # what stands parked on the street and is not traffic (Fieldwatch: VEHICLE)
+    "Segway-Ninebot": "Scooter & bike", "WQ scooter": "Scooter & bike", "SYTPMS": "Scooter & bike",
+    # lorries, buses, vans of a fleet and work machines: tachographs, logging devices, fleet trackers
+    "Air-Weigh": "Work vehicle", "CalAmp": "Work vehicle", "Caterpillar": "Work vehicle", "Driveri": "Work vehicle",
+    "EquipmentShare": "Work vehicle", "IOSiX": "Work vehicle", "JLG ClearSky": "Work vehicle",
+    "Komatsu": "Work vehicle", "Motive": "Work vehicle", "Pacific Track": "Work vehicle",
+    "PeopleNet": "Work vehicle", "Phillips Connect": "Work vehicle", "Samsara": "Work vehicle",
+    "Trackunit": "Work vehicle",
+    # Google Fast Pair is sent by the accessory (earbuds, headphones, a speaker), never by the phone.
+    # Fieldwatch files it under PHONE; in ten days of data every named one was a headset.
+    "Fast Pair": "Audio",
 }
 # The same by catalog id, so that a signature keeps its layer when Fieldwatch renames it.
 for _n, _l in list(SIG_LAYER.items()):
@@ -1715,7 +1737,8 @@ def identify(kind, name, mfg, raw, uuids):
                     group = f"{g.get('key', r['id'])}:{part.hex().upper()}"
             if not group and custom:
                 group = f"uuid128:{custom}"
-            return {"id": r["id"], "name": r["name"], "layer": r.get("layer", ""),
+            layer = r.get("layer", "")
+            return {"id": r["id"], "name": r["name"], "layer": LAYER_ALIASES.get(layer, layer),
                     "confidence": r.get("confidence", "low"), "note": r.get("note", ""),
                     "company": r.get("company", company), "group": group, "override": bool(r.get("override"))}
     if kind == "BLE" and f["ads"] and not name and all(t in ("01", "0A") for t, _d in f["ads"]):
@@ -4141,6 +4164,9 @@ def api_own():
     with db() as con:
         rows = [dict(r) for r in con.execute("SELECT * FROM own_devices WHERE owner_id=? ORDER BY label COLLATE NOCASE",
                                              (u["id"] if u else 0,))]
+    for r in rows:                                # a rule on a layer that has a new name since it was made
+        if r["match"] in ("companion", "along"):
+            r["value"] = LAYER_ALIASES.get(r["value"], r["value"])
     return jsonify({"own": rows})
 
 

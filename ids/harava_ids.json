@@ -1,6 +1,6 @@
 {
   "name": "Harava identification database",
-  "version": "2026-12-05.1",
+  "version": "2026-12-05.2",
   "description": "Harava's own rules for radios that Fieldwatch's signatures leave unidentified. Rules are tried in order; the first that matches wins. A rule only changes the layer of a radio that Fieldwatch did not identify; for the others it adds the 'Identified as' text (a rule marked override also corrects the layer). Company names come from bt_assigned_numbers.json (Bluetooth SIG).",
   "schema": {
     "match (all given conditions must hold)": {
@@ -103,7 +103,7 @@
     {
       "id": "name-hue",
       "name": "Philips Hue lamp",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "high",
       "match": {
         "kind": "BLE",
@@ -113,7 +113,7 @@
     {
       "id": "signify-hue",
       "name": "Philips Hue lamp",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "high",
       "match": {
         "kind": "BLE",
@@ -126,7 +126,7 @@
     {
       "id": "signify-other",
       "name": "Signify (Philips / WiZ) lighting",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -140,7 +140,7 @@
     {
       "id": "signify-mfg",
       "name": "Signify (Philips / WiZ) lighting",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -282,7 +282,7 @@
     {
       "id": "name-ensto-thermostat",
       "name": "Ensto thermostat (ECO16BT, ECO10BTW, ELTE6-BT or EPHE5-BT)",
-      "layer": "Thermostat",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -326,18 +326,18 @@
     {
       "id": "name-teltonika",
       "name": "Teltonika vehicle tracker (fleet GPS unit)",
-      "layer": "Vehicle",
+      "layer": "Work vehicle",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
         "name_regex": "^FM[A-Z]?\\d{3,4}[_:]\\d+_LE$"
       },
-      "note": "By name: the model (FMB, FMC, FMM ...), a serial number and _LE, the form Teltonika's fleet trackers use. It is wired into a vehicle by its owner or operator and reports the vehicle's position over the mobile network; it is on the Vehicle layer because it tells of a vehicle nearby, not of something tracking you."
+      "note": "By name: the model (FMB, FMC, FMM ...), a serial number and _LE, the form Teltonika's fleet trackers use. It is wired into a vehicle by its owner or operator and reports the vehicle's position over the mobile network; it is on the Work vehicle layer because it tells of a vehicle nearby, not of something tracking you."
     },
     {
       "id": "name-tachograph",
       "name": "Stoneridge SE5000 tachograph (lorry or bus)",
-      "layer": "Vehicle",
+      "layer": "Work vehicle",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -348,7 +348,7 @@
     {
       "id": "name-tachograph-vdo",
       "name": "VDO DTCO tachograph (lorry or bus)",
-      "layer": "Vehicle",
+      "layer": "Work vehicle",
       "confidence": "low",
       "match": {
         "kind": "BLE",
@@ -359,7 +359,7 @@
     {
       "id": "name-scooter",
       "name": "Shared e-scooter",
-      "layer": "Vehicle",
+      "layer": "Scooter & bike",
       "confidence": "low",
       "match": {
         "kind": "BLE",
@@ -502,7 +502,7 @@
     {
       "id": "name-wilo",
       "name": "Wilo heating pump",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -513,7 +513,7 @@
     {
       "id": "name-grundfos",
       "name": "Grundfos pump",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -524,7 +524,7 @@
     {
       "id": "name-mitsubishi-ac",
       "name": "Mitsubishi Electric air-conditioner adapter",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -535,7 +535,7 @@
     {
       "id": "name-gree-ac",
       "name": "Gree air conditioner",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -590,7 +590,7 @@
     {
       "id": "name-helvar-activeahead",
       "name": "Helvar ActiveAhead luminaire (self-learning lighting)",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -645,7 +645,7 @@
     {
       "id": "name-kiho",
       "name": "Kiho vehicle unit (driving log and fleet tracking)",
-      "layer": "Vehicle",
+      "layer": "Work vehicle",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -656,7 +656,7 @@
     {
       "id": "name-caterpillar",
       "name": "Caterpillar machine (Bluetooth telematics unit)",
-      "layer": "Vehicle",
+      "layer": "Work vehicle",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -667,7 +667,7 @@
     {
       "id": "name-rototilt",
       "name": "Rototilt control system of an excavator",
-      "layer": "Vehicle",
+      "layer": "Work vehicle",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -689,7 +689,7 @@
     {
       "id": "name-bontrager-light",
       "name": "Bontrager bike light (Ion or Flare RT)",
-      "layer": "Vehicle",
+      "layer": "Scooter & bike",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -700,7 +700,7 @@
     {
       "id": "name-navee",
       "name": "NAVEE electric scooter",
-      "layer": "Vehicle",
+      "layer": "Scooter & bike",
       "confidence": "low",
       "match": {
         "kind": "BLE",
@@ -709,15 +709,39 @@
       "note": "By name."
     },
     {
+      "id": "name-govee-light",
+      "name": "Govee lamp or light strip",
+      "layer": "Lighting",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^(Govee|ihoment)_H[67]"
+      },
+      "note": "By name: Govee's H6 and H7 series are lamps and light strips. Harava's layer wins here, because Fieldwatch has one signature for all Govee devices.",
+      "override": true
+    },
+    {
+      "id": "name-govee-sensor",
+      "name": "Govee thermometer or hygrometer",
+      "layer": "Sensor",
+      "confidence": "medium",
+      "match": {
+        "kind": "BLE",
+        "name_regex": "^(Govee_H5|ihoment_H5|GVH5)"
+      },
+      "note": "By name: Govee's H5 series are temperature and humidity sensors. Harava's layer wins here, because Fieldwatch has one signature for all Govee devices.",
+      "override": true
+    },
+    {
       "id": "name-govee",
-      "name": "Govee lamp, light strip or sensor",
+      "name": "Govee device (lamp, light strip or sensor)",
       "layer": "Home & IoT",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
         "name_regex": "^(Govee_|ihoment_)"
       },
-      "note": "By name: Govee and the model number."
+      "note": "By name: Govee and the model number. The model was not one of the light (H6, H7) or sensor (H5) series."
     },
     {
       "id": "name-tcl",
@@ -734,7 +758,7 @@
     {
       "id": "name-led-strip",
       "name": "LED light strip controller",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "low",
       "match": {
         "kind": "BLE",
@@ -745,7 +769,7 @@
     {
       "id": "name-lindab",
       "name": "Lindab ventilation device (UltraLink)",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1145,7 +1169,7 @@
     {
       "id": "name-beha-heater",
       "name": "BEHA heater",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1170,7 +1194,7 @@
     {
       "id": "ensto-thermostat-data",
       "name": "Ensto thermostat (ECO16BT)",
-      "layer": "Thermostat",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1182,7 +1206,7 @@
     {
       "id": "casambi",
       "name": "Casambi lighting (lamp, sensor or switch)",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1193,7 +1217,7 @@
     {
       "id": "name-casambi-bdw",
       "name": "Casambi lighting (lamp, sensor or switch)",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "low",
       "match": {
         "kind": "BLE",
@@ -1253,7 +1277,7 @@
     {
       "id": "csrmesh-packet",
       "name": "CSRmesh lighting network: a relayed packet",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1264,7 +1288,7 @@
     {
       "id": "csrmesh-node",
       "name": "CSRmesh device (lamp or sensor of a lighting network)",
-      "layer": "Home & IoT",
+      "layer": "Lighting",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1311,7 +1335,7 @@
     {
       "id": "fast-pair",
       "name": "Fast Pair accessory (earbuds, headphones, speaker or watch)",
-      "layer": "Phone / PC",
+      "layer": "Audio",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1423,7 +1447,7 @@
     {
       "id": "midea",
       "name": "Midea appliance (air conditioner or other)",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1445,7 +1469,7 @@
     {
       "id": "grundfos-data",
       "name": "Grundfos pump",
-      "layer": "Home & IoT",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
@@ -1495,7 +1519,7 @@
     {
       "id": "danfoss",
       "name": "Danfoss thermostat (DEVIreg, Eco or Ally)",
-      "layer": "Thermostat",
+      "layer": "Heating & air",
       "confidence": "medium",
       "match": {
         "kind": "BLE",
