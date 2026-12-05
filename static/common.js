@@ -180,11 +180,13 @@ const BT_GAP_PLUGIN = {
 // has none of these for long (its address and its advertisement change, and it sends no name), so there is one
 // more kind: "always with me" claims every device of a layer that travelled with the phone and came very close
 // (d.companion, decided by the server).
-const OWN_MATCH_TXT = { mac: 'Address is', mac_prefix: 'Address starts with', name: 'Name is', name_contains: 'Name contains', companion: 'Always with me, on layer' };
+const OWN_MATCH_TXT = { mac: 'Address is', mac_prefix: 'Address starts with', name: 'Name is', name_contains: 'Name contains', companion: 'Always with me, on layer', along: 'Rides along with me, on layer' };
 function ownRuleHits(r, d) {
     if (r.kind && r.kind !== d.kind) return false;
     const v = r.value.toLowerCase(), name = (d.name || d.group_name || '').toLowerCase(), mac = (d.mac || '').toLowerCase();
     if (r.match === 'companion') return !!d.companion && (v === 'any' || (d.category || '').toLowerCase() === v);
+    // "rides along": the same device carried a little farther from the phone (in a bag, on the back seat)
+    if (r.match === 'along') return !!d.along && (v === 'any' || (d.category || '').toLowerCase() === v);
     return (r.match === 'mac' && mac === v) || (r.match === 'mac_prefix' && mac.startsWith(v)) ||
         (r.match === 'name' && !!name && name === v) || (r.match === 'name_contains' && name.includes(v));
 }
@@ -273,6 +275,9 @@ function travelPill(d, cls, amber) {
 // very close and travelling with you: yours, your passenger's, or something left in your bag
 // "Always with me" is offered only where nothing else can hold the device: Bluetooth, no name.
 function companionOffer(d) { return !!d.companion && !d.name && d.kind === 'BLE'; }
+// The same for a device that rode along without coming that close: a phone in a bag or on the back seat.
+function alongOffer(d) { return !!d.along && !d.companion && !d.name && d.kind === 'BLE'; }
+const ALONG_OFFER = 'If it is your own (a second phone in your bag), ＋ My device marks everything on this layer that rides along like this as yours.';
 const COMPANION_HINT = 'Very close to you all the way. If it is your own watch, earbuds or phone, ＋ My device marks everything that travels with you like this as yours.';
 function travelWhen(d) {            // the stops where it was heard: "11:21–13:46, 14:25–14:59"
     const hm = ms => { const t = new Date(ms); return pad(t.getHours()) + ':' + pad(t.getMinutes()); };

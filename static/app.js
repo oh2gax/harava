@@ -182,18 +182,19 @@ function prefillOwn(kind, mac) {
     const d = S.devices.find(x => x.kind === kind && x.mac === mac) || { kind, mac, name: '', vendor: '', flags: '' };
     const byName = d.name && (d.kind === 'BLE' || (d.flags || '').includes('RAND'));
     // no name and an address that changes, but always with me and very close: only "always with me" can hold it
-    const comp = companionOffer(d);
+    const along = alongOffer(d), comp = companionOffer(d) || along;
     $('ownKind').value = d.kind;
-    $('ownMatch').value = comp ? 'companion' : byName ? 'name' : 'mac';
+    $('ownMatch').value = along ? 'along' : comp ? 'companion' : byName ? 'name' : 'mac';
     $('ownValue').value = comp ? d.category : byName ? d.name : d.mac;
-    $('ownLabel').value = comp ? 'My watch or phone' : d.name || d.vendor || '';
+    $('ownLabel').value = along ? 'My phone in the bag' : comp ? 'My watch or phone' : d.name || d.vendor || '';
     showView('devices');
     $('ownBox').open = true;
     document.querySelector('#view-devices .page').scrollTop = 0;
     $('ownLabel').focus(); $('ownLabel').select();
     $('ownValue').dataset.real = $('ownValue').value; $('ownLabel').dataset.real = $('ownLabel').value;
     if (window.haravaMask && window.haravaMask.on) window.haravaMask.refresh();      // masked on screen only
-    toast(comp ? 'Matching everything on this layer that travels with you this close. Check the label and press Add'
+    toast(along ? 'Matching everything on this layer that rides along with you. Check the label and press Add'
+        : comp ? 'Matching everything on this layer that travels with you this close. Check the label and press Add'
         : byName ? 'Matching by name: this Bluetooth device may change its address' : 'Check the label and press Add');
 }
 // the form value as typed, or the real value behind a masked one (Mask addresses on)
@@ -519,7 +520,7 @@ async function selectDevice(kind, mac, fly) {
             <span>Flags</span><b>${esc(d.flags || '–')}</b>
             ${airRows(d).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}
             <span>Places</span><b>${d.places} · spread ${fmtM(d.spread_m)}</b>
-            ${d.travel ? `<span>Travelled</span><b${d.travel === 'stops' || d.along ? ' class="amb"' : ''}>${esc(travelText(d))}${travelWhen(d) ? `<div style="color:var(--text-secondary);font-weight:400">at your stops ${esc(travelWhen(d))}</div>` : ''}${d.along && d.travel === 'road' ? `<div style="color:var(--text-secondary);font-weight:400">${esc(ALONG_HINT)}</div>` : ''}${companionOffer(d) && !ownMatch(d) ? `<div style="color:var(--text-secondary);font-weight:400">${COMPANION_HINT}</div>` : ''}</b>` : ''}
+            ${d.travel ? `<span>Travelled</span><b${d.travel === 'stops' || d.along ? ' class="amb"' : ''}>${esc(travelText(d))}${travelWhen(d) ? `<div style="color:var(--text-secondary);font-weight:400">at your stops ${esc(travelWhen(d))}</div>` : ''}${d.along && d.travel === 'road' ? `<div style="color:var(--text-secondary);font-weight:400">${esc(ALONG_HINT)}</div>` : ''}${alongOffer(d) && !ownMatch(d) ? `<div style="color:var(--text-secondary);font-weight:400">${ALONG_OFFER}</div>` : ''}${companionOffer(d) && !ownMatch(d) ? `<div style="color:var(--text-secondary);font-weight:400">${COMPANION_HINT}</div>` : ''}</b>` : ''}
             ${d.mfg ? `<span>Company ID</span><b class="mono">0x${esc(d.mfg)}</b>` : ''}
             ${d.uuids ? `<span>Services</span><b class="mono">${esc(d.uuids.replace(/0000(\w{4})-0000-1000-8000-00805F9B34FB/gi, '$1'))}</b>` : ''}
             ${d.vendor_ie ? `<span>Vendor IEs</span><b class="mono">${esc(d.vendor_ie)}</b>` : ''}

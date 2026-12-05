@@ -1023,11 +1023,12 @@ class Travel(TempStore):
         whole drive and never at a stop: one close, one weak. A third is close, but only for two minutes."""
         def pos(sec):
             return f"{60.0 + 0.06 * min(max((sec - 600) / 600, 0), 1):.6f}", "25.000000"
-        near, weak, brief = "4A:00:00:00:00:1A", "4A:00:00:00:00:1B", "4A:00:00:00:00:1C"
+        near, weak, brief, bag = "4A:00:00:00:00:1A", "4A:00:00:00:00:1B", "4A:00:00:00:00:1C", "4A:00:00:00:00:1D"
         rows = []
         for sec in range(0, 1801, 30):
             lat, lon = pos(sec)
             rows.append(log_row(T0 + sec * 1000, "WIFI", "02:00:00:00:0E:01", "Net", -60, lat=lat, lon=lon))
+            rows.append(log_row(T0 + sec * 1000, "BLE", bag, "", -63, lat=lat, lon=lon))      # with you at both stops too
             if 630 <= sec <= 1170:
                 rows.append(log_row(T0 + sec * 1000, "BLE", near, "", -62, lat=lat, lon=lon))
                 rows.append(log_row(T0 + sec * 1000, "BLE", weak, "", -88, lat=lat, lon=lon))
@@ -1040,6 +1041,9 @@ class Travel(TempStore):
         self.assertEqual((d[weak]["travel"], d[weak]["along"]), ("road", False))
         self.assertEqual((d[brief]["travel"], d[brief]["along"]), ("road", False))
         self.assertFalse(d[near]["companion"])                              # -62 is close, not on you
+        # at both stops and close on the way between them: "at 2 stops" is the tag, and it rode along too
+        # (what a My-devices rule of the kind "rides along" goes by); not close enough for "always with me"
+        self.assertEqual((d[bag]["travel"], d[bag]["along"], d[bag]["companion"]), ("stops", True, False))
         import csv
         out = {r["mac"]: r for r in csv.DictReader(io.StringIO(H.app.test_client().get("/api/export.csv").get_data(as_text=True)))}
         self.assertEqual((out[near]["along"], out[weak]["along"]), ("True", "False"))
@@ -1104,8 +1108,15 @@ class Travel(TempStore):
         self.assertEqual(post({"match": "companion", "kind": "BLE", "value": "android / google", "label": "My watch"}).status_code, 200)
         self.assertEqual(post({"match": "companion", "value": "any", "label": "Anything"}).status_code, 200)
         self.assertEqual(post({"match": "companion", "value": "No such layer", "label": "x"}).status_code, 400)
+        # the same for what rides along without coming that close (a second phone in a bag)
+        self.assertEqual(post({"match": "along", "kind": "BLE", "value": "android / google", "label": "In my bag"}).status_code, 200)
+        self.assertEqual(post({"match": "along", "value": "No such layer", "label": "x"}).status_code, 400)
         own = {o["label"]: o for o in c.get("/api/own").get_json()["own"]}
         self.assertEqual(own["My watch"]["value"], "Android / Google")          # stored as the layer is written
+        self.assertEqual((own["In my bag"]["match"], own["In my bag"]["value"]), ("along", "Android / Google"))
+        js = open(os.path.join(ROOT, "static", "common.js"), encoding="utf-8").read()
+        for m in H.OWN_MATCHES:                                                  # the pages have words for every kind
+            self.assertRegex(js, r"OWN_MATCH_TXT = \{[^}]*\b%s:" % m)
 
     def test_api_and_export(self):
         H.import_bytes("log.csv", log_csv(self.day()), None, 0, None)

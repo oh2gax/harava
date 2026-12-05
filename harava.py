@@ -2041,16 +2041,27 @@ def travel_of(hs, stops):
             visits[-1][1] = to
         else:
             visits.append([fr, to, pl])
+    def box(pts):
+        return haversine_m(min(p[1] for p in pts), min(p[2] for p in pts), max(p[1] for p in pts), max(p[2] for p in pts))
+
+    def with_along(out):
+        """Close to you at two far points of one unbroken stretch: it rode along (at either level)."""
+        along = None
+        for pts in close.values():
+            spread, dur = box(pts), (max(p[0] for p in pts) - min(p[0] for p in pts)) / 1000
+            if spread >= ALONG_MIN_M and dur >= ALONG_MIN_S and (along is None or dur > along[1]):
+                along = (spread, dur, len(pts), max(p[3] for p in pts))
+        if along:
+            out["along"] = {"km": round(along[0] / 1000, 1), "min": round(along[1] / 60), "n": along[2], "rssi": along[3]}
+        return out
+
     cents = [(v[0][0]["lat"], v[0][0]["lon"]) for v in at.values()]
     apart = max((haversine_m(a[0], a[1], b[0], b[1]) for i, a in enumerate(cents) for b in cents[i + 1:]), default=0)
     if len(cents) >= 2 and apart >= far:
         first = min(t for v in at.values() for _s, t in v)
         last = max(t for v in at.values() for _s, t in v)
-        return {"level": "stops", "stops": len(cents), "at": visits[:8], "km": round(apart / 1000, 1),
-                "min": round((last - first) / 60000)}
-
-    def box(pts):
-        return haversine_m(min(p[1] for p in pts), min(p[2] for p in pts), max(p[1] for p in pts), max(p[2] for p in pts))
+        return with_along({"level": "stops", "stops": len(cents), "at": visits[:8], "km": round(apart / 1000, 1),
+                           "min": round((last - first) / 60000)})
 
     best = None
     for run in moving.values():
@@ -2079,16 +2090,8 @@ def travel_of(hs, stops):
         if spread >= BESIDE_MIN_M and dur >= BESIDE_MIN_S:
             best = (spread, dur)
     if best:
-        out = {"level": "road", "stops": len(cents), "at": visits[:8], "km": round(best[0] / 1000, 1),
-               "min": round(best[1] / 60)}
-        along = None                              # close to you at two far points of one unbroken stretch
-        for pts in close.values():
-            spread, dur = box(pts), (max(p[0] for p in pts) - min(p[0] for p in pts)) / 1000
-            if spread >= ALONG_MIN_M and dur >= ALONG_MIN_S and (along is None or dur > along[1]):
-                along = (spread, dur, len(pts), max(p[3] for p in pts))
-        if along:
-            out["along"] = {"km": round(along[0] / 1000, 1), "min": round(along[1] / 60), "n": along[2], "rssi": along[3]}
-        return out
+        return with_along({"level": "road", "stops": len(cents), "at": visits[:8], "km": round(best[0] / 1000, 1),
+                           "min": round(best[1] / 60)})
     return None
 
 
@@ -2278,7 +2281,8 @@ def build_devices(hears, stops=None):
             d["companion"] = comp
             d.update({"travel": tv.get("level", ""), "travelled": bool(tv), "travel_stops": tv.get("stops", 0),
                       "travel_km": tv.get("km", 0), "travel_min": tv.get("min", 0), "travel_at": tv.get("at", []),
-                      # rode along: on the same road and close at far points of it (see ALONG_*)
+                      # rode along: close to you at far points of one stretch of your way (see ALONG_*). Shown as
+                      # a tag for a "road" device; a My-devices rule of the kind "along" claims it at either level
                       "along": bool(al), "along_km": al.get("km", 0), "along_min": al.get("min", 0),
                       "along_rssi": al.get("rssi"),
                       "group_spread_m": gspread or d["spread_m"]})
@@ -4128,7 +4132,7 @@ def workbench():
 
 # ─────────────── my devices ───────────────
 
-OWN_MATCHES = ("mac", "mac_prefix", "name", "name_contains", "companion")
+OWN_MATCHES = ("mac", "mac_prefix", "name", "name_contains", "companion", "along")
 
 
 @app.route("/api/own")
@@ -4152,10 +4156,12 @@ def api_own_add():
         return jsonify({"error": "choose how to match and give a value"}), 400
     if kind not in ("", "WIFI", "BLE"):
         return jsonify({"error": "radio must be Any, WIFI or BLE"}), 400
-    if match == "companion":                      # whatever travels with me this close, on one layer or on any
+    if match in ("companion", "along"):
+        # whatever travels with me this close ("companion": on me, -55 dBm), or rides along with me
+        # ("along": in my bag or car, -70 dBm at points far apart), on one layer or on any
         value = next((x for x in LAYERS + ["any"] if x.lower() == value.lower()), "")
         if not value:
-            return jsonify({"error": "for Always with me, the value is a layer name (e.g. Android / Google) or any"}), 400
+            return jsonify({"error": "for this kind of rule the value is a layer name (e.g. Android / Google) or any"}), 400
     if match.startswith("mac"):
         value = value.upper().replace("-", ":")
         if not re.fullmatch(r"[0-9A-F]{2}(:[0-9A-F]{2}){0,5}:?", value):

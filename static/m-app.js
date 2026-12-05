@@ -22,7 +22,8 @@
  * The theme is the full page's setting (fwa_theme_mode), What's new its seen version (harava_seen_version).
  */
 /* global L, Chart, CAT, CAT_COLORS, CAT_ICON, CAT_ORDER, esc, pad, fmtTime, fmtM, ownRuleHits, groupSame,
-          phoneType, phoneBoxLimit, phoneZones, OWN_MATCH_TXT, travelTag, travelText, travelWhen, carryAcross, COMPANION_HINT, companionOffer */
+          phoneType, phoneBoxLimit, phoneZones, OWN_MATCH_TXT, travelTag, travelText, travelWhen, carryAcross, COMPANION_HINT, companionOffer,
+          alongOffer, ALONG_OFFER, ALONG_HINT, travelPill, sigNotes, airRows, collNote */
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
@@ -592,7 +593,7 @@
         ${d.kind === 'WIFI' ? `<span>Channel</span><b>${esc(d.channel)} · ${d.freq} MHz</b>` : ''}
         ${airRows(d).map(([k, v]) => `<span>${k}</span><b>${v}</b>`).join('')}
         <span>Places</span><b>${d.places} · spread ${fmtM(d.spread_m)}</b>
-        ${d.travel ? `<span>Travelled</span><b>${esc(travelText(d))}${travelWhen(d) ? `<br><small>at your stops ${esc(travelWhen(d))}</small>` : ''}${d.along && d.travel === 'road' ? `<br><small>${esc(ALONG_HINT)}</small>` : ''}${companionOffer(d) && !S.own.some(x => ownRuleHits(x, d)) ? `<br><small>${COMPANION_HINT}</small>` : ''}</b>` : ''}
+        ${d.travel ? `<span>Travelled</span><b>${esc(travelText(d))}${travelWhen(d) ? `<br><small>at your stops ${esc(travelWhen(d))}</small>` : ''}${d.along && d.travel === 'road' ? `<br><small>${esc(ALONG_HINT)}</small>` : ''}${alongOffer(d) && !S.own.some(x => ownRuleHits(x, d)) ? `<br><small>${ALONG_OFFER}</small>` : ''}${companionOffer(d) && !S.own.some(x => ownRuleHits(x, d)) ? `<br><small>${COMPANION_HINT}</small>` : ''}</b>` : ''}
         ${d.mfg ? `<span>Company ID</span><b class="mono">0x${esc(d.mfg)}</b>` : ''}
         ${d.uuids ? `<span>Services</span><b class="mono">${esc(d.uuids.replace(/0000(\w{4})-0000-1000-8000-00805F9B34FB/gi, '$1'))}</b>` : ''}
         ${d.raw ? `<span>Raw</span><b class="mono">${esc(d.raw)}</b>` : ''}
@@ -642,13 +643,14 @@
   async function addMine(d) {
     const byName = d.name && (d.kind === 'BLE' || (d.flags || '').includes('RAND'));
     // no name and an address that changes, but always with me and very close: only "always with me" can hold it
-    const comp = companionOffer(d);
-    const how = comp ? `everything on the layer ${d.category} that travels with you this close; that also takes a passenger's phone, or one left in your bag`
+    const along = alongOffer(d), comp = companionOffer(d) || along;
+    const how = along ? `everything on the layer ${d.category} that rides along with you, close at points far apart; that also takes a passenger's phone, or a fellow passenger's in a bus`
+      : comp ? `everything on the layer ${d.category} that travels with you this close; that also takes a passenger's phone, or one left in your bag`
       : byName ? 'name is "' + d.name + '"' : 'address ' + d.mac;
-    const label = prompt(`Mark as my device (${how}).\nLabel:`, comp ? 'My watch or phone' : d.name || d.vendor || '');
+    const label = prompt(`Mark as my device (${how}).\nLabel:`, along ? 'My phone in the bag' : comp ? 'My watch or phone' : d.name || d.vendor || '');
     if (label === null) return;
     try {
-      await post('/api/own', comp ? { kind: 'BLE', match: 'companion', value: d.category, label: label.trim() || 'My watch or phone' }
+      await post('/api/own', comp ? { kind: 'BLE', match: along ? 'along' : 'companion', value: d.category, label: label.trim() || (along ? 'My phone in the bag' : 'My watch or phone') }
         : { kind: d.kind, match: byName ? 'name' : 'mac', value: byName ? d.name : d.mac, label: label.trim() || d.mac });
       toast('Added to My devices'); await loadData(true); drawDevice();
     } catch (e) { toast('Not added: ' + e.message); }

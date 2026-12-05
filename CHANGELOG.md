@@ -70,13 +70,20 @@ Fieldwatch 1.2.1–1.2.5 (catalogs 119–141) and a snapshot with the days 13, 1
   track. Device fields `along`, `along_km`, `along_min`, `along_rssi`; `travelTag()`, `travelPill()`,
   `travelText()`; CSV columns. Sit rows are not used (a Sit row has one signal for the whole sitting).
   On the snapshot: 6 rows on 2 of 10 days, 3 of them rows of a companion.
+- **My-devices kind `along`** ("Rides along with me, on layer"; `OWN_MATCHES`, value = a layer or `any`,
+  as for `companion`): `ownRuleHits()` matches `d.along`. `along` is now set at both travel levels
+  (`with_along()`), the tag shows for `road` only. `alongOffer()` (nameless BLE, along, not a companion)
+  makes ＋ choose this kind. The user's second phone on 24 Nov: two streams at −43 dBm were companions,
+  a third (7 addresses, −61 dBm) was not; on the ten days the kind adds 2 rows on the Android / Google
+  layer and nothing else.
 - **Signature descriptions**: the update tool writes `notes` (Fieldwatch's `notes` per signature; a
   retired name gets the text of its new name); `SIG_NOTES`; `/api/device` → `sig_notes`; `sigNotes()`.
 - **Download**: `GET /api/imports/<id>/original` (owner or admin, `application/octet-stream`, a safe file
   name); `original_bytes()` shared with Re-read.
 - Schema: `hears.adv` (added to an older database at start, also on the v1 path) and table
   `collection`; `SCHEMA_VERSION` stays 2 (nothing to convert).
-- Tests: 8 more (92 in all). User guide 1.10 (same day), Mobile guide 1.8.
+- Tests: 8 more (92 in all; the rule kind and `along` at the stops level are checked inside two of them).
+  User guide 1.10 (same day), Mobile guide 1.8.
 
 ### Not changed
 - Fieldwatch's log defect (`LogStore.kt`, `private var index = 0`) is in 1.2.5 as it was in 1.1.43.
