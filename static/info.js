@@ -74,6 +74,10 @@ function aboutHtml() {
         <div class="about-row"><div class="about-lbl">Author</div><div>Otso Laakso / OH2GAX</div></div>
         <div class="about-row"><div class="about-lbl">Software</div><div>Harava ${ver}<div class="about-note">
             Python + Flask + SQLite; Leaflet 1.9.4 and Chart.js 4.4.0 (bundled); signature classes from the Fieldwatch catalog (MIT)</div></div></div>
+        <div class="about-row"><div class="about-lbl">Licence</div><div>Copyright &copy; 2026 Otso Laakso (OH2GAX). Harava is free software under the
+            <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License v3</a>:
+            you may use, study, change and share it under that licence. It comes with no warranty.
+            <div class="about-note">Source code: <a href="https://github.com/oh2gax/harava" target="_blank" rel="noopener">github.com/oh2gax/harava</a></div></div></div>
         <div class="about-row"><div class="about-lbl">Your data</div><div>Everything stays on this computer, in harava.db next to the app.
             Only the map background is loaded from the internet (CARTO / OpenStreetMap).</div></div>
         <div class="about-row"><div class="about-lbl">Remember</div><div>A pin is where your phone was when it heard a radio,

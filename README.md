@@ -481,6 +481,7 @@ start_harava.bat          Windows start script
 config.ini.example        settings template        (config.ini: local, not in git)
 api_keys.py.example       CARTO key template       (api_keys.py: local, not in git)
 CHANGELOG.md              technical history
+LICENSE                   GNU GPL v3
 ```
 
 Local only, never in git: `config.ini`, `api_keys.py`, `harava.db` (radio data), `harava_users.db` (users), `.harava_secret` (cookie key), `ids/local_rules.json` (Workbench rules), `archive/` (kept originals), `snapshots/` (database snapshots), `data/` (your Fieldwatch exports) and `tmp_files/`.
@@ -527,4 +528,33 @@ Harava handles the addresses and names of radios that belong to other people, an
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Bundled: Leaflet (BSD-2-Clause), Chart.js (MIT), `signature_classes.json` from Fieldwatch (MIT); `ids/bt_assigned_numbers.json` is derived from the Bluetooth SIG *Assigned Numbers*. Fieldwatch is a separate project by OffGridPete.
+Copyright © 2026 Otso Laakso (OH2GAX)
+
+This project is licensed under the **GNU General Public License v3.0**. You are free to use, study, modify and distribute this software under the terms of the GPLv3. Any derivative work must also be distributed under the same license.
+
+See the [LICENSE](LICENSE) file for the full license text, or visit [https://www.gnu.org/licenses/gpl-3.0.html](https://www.gnu.org/licenses/gpl-3.0.html).
+
+Harava comes with no warranty, to the extent the law allows (sections 15 and 16 of the license).
+
+The project bundles work of others, which keeps its own license:
+
+- **[Leaflet](https://leafletjs.com/)** 1.9.4 (BSD-2-Clause) and **[Chart.js](https://www.chartjs.org/)** 4.4.0 (MIT), in `static/vendor/`;
+- `signature_classes.json`: the names, classes and descriptions of the signatures in the **[Fieldwatch](https://github.com/OffGridPete/Fieldwatch)** catalog (MIT, Copyright © 2026 Off Grid Pete LLC). Fieldwatch is a separate project; Harava is not part of it;
+- `ids/bt_assigned_numbers.json`: derived from the Bluetooth SIG *Assigned Numbers*;
+- the map background: © OpenStreetMap contributors, © CARTO (loaded from the internet, not bundled).
+
+### Credit and commercial use
+
+Harava is free software: you may use it, also commercially, under the terms of the GPLv3. If you build on it, for example as the base of a product, a service, a publication or a research project, a mention of the original project and its author is much appreciated, for example in the documentation, the "About" page or the credits:
+
+> Based on Harava by Otso Laakso (OH2GAX) — https://github.com/oh2gax/harava
+
+A short note to the author (a GitHub issue is fine) is also welcome: it is always nice to hear where the work is being used.
+
+When you distribute the software or a work based on it, the GPLv3 itself requires, in short (the [LICENSE](LICENSE) text is what counts):
+
+- keeping the copyright notice above and the license notices intact;
+- marking your changes, with a date;
+- releasing the whole work under the GPLv3 and giving its recipients the source code, so a closed-source (proprietary) product cannot include this code.
+
+If you are interested in other licensing terms, please contact the author via GitHub.

@@ -456,7 +456,11 @@ class Rules(TempStore):
                              ("Samsara", "Work vehicle"), ("Caterpillar", "Work vehicle"), ("Type S LED", "Vehicle"),
                              # Fast Pair is sent by the accessory, not by the phone
                              ("Fast Pair", "Audio"), ("Fast Pair+JBL / Harman", "Audio"), ("Google", "Android / Google"),
-                             ("Fast Pair+Google Find Hub", "Tracker")):
+                             ("Fast Pair+Google Find Hub", "Tracker"),
+                             # catalogs 142-155
+                             ("Aranet", "Sensor"), ("Blink charger", "EV charger"), ("Canon printer", "Printer"),
+                             ("Trane", "Heating & air"), ("eQ-3", "Heating & air"), ("Specialized Turbo", "Scooter & bike"),
+                             ("Windows PC", "Windows PC"), ("SwitchBot", "Home & IoT"), ("Teltonika EYE", "Beacon")):
             self.assertEqual(H.classify(fleets, "", "BLE")[1], want, fleets)
         for layer in ("Lighting", "Heating & air", "Scooter & bike", "Work vehicle"):
             self.assertIn(layer, H.LAYERS)
@@ -662,6 +666,10 @@ class Store(TempStore):
         self.assertEqual({k: v for k, v in a[0].items() if k != "adv"}, {k: v for k, v in b[0].items() if k != "adv"})
         plain = H.parse_csv(self.ADV_HEAD + "\n" + old + ",59000102,,legacy,complete,LE 1M,,no,,,,yes,\n")[0]
         self.assertEqual(plain[0]["adv"], "c=0")                             # the ordinary case is short
+        # Fieldwatch writes "unused" where there is no secondary PHY: that is not a PHY
+        unused = H.parse_csv(self.ADV_HEAD + "\n" + old + ",59000102,,legacy,complete,LE 1M,unused,yes,,,,yes,\n")[0]
+        self.assertEqual(unused[0]["adv"], "c=1")
+        self.assertEqual(H.adv_summary([{"adv": "c=1;phy2=unused"}], "", -60)["phy"], "")     # a row stored before the fix
         self.assertEqual(H.detect_type("fieldwatch-export-1.csv", self.ADV_HEAD + "\n" + new + "\n"), "csv")
         # JSON lines says the same with true / false
         line = json.dumps({"ts": T0, "kind": "BLE", "mac": "02:00:00:00:00:31", "rssi": -71, "adv_legacy": False,

@@ -303,6 +303,11 @@ SIG_LAYER = {
     "HP": "Printer", "Epson": "Printer", "Brother": "Printer", "Star Micronics": "Printer", "Kodak": "Printer",
     "Ruuvi": "Sensor", "Blue Maestro": "Sensor", "SensorPush": "Sensor", "RadiaCode": "Sensor",
     "BTHome": "Sensor", "ThermoPro": "Sensor", "Onset": "Sensor",
+    # catalogs 142-155 (Fieldwatch 1.2.6)
+    "Airthings": "Sensor", "Aranet": "Sensor", "Qingping": "Sensor", "Sensirion": "Sensor", "MOCREO": "Sensor",
+    "Shelly BLU": "Sensor", "Inspector BLE": "Sensor", "Tilt hydrometer": "Sensor", "Hi-Link LD2410 radar": "Sensor",
+    "Blink charger": "EV charger", "Canon printer": "Printer", "Alliance bt": "Lighting", "Trane": "Heating & air",
+    "Specialized Turbo": "Scooter & bike", "Windows PC": "Windows PC",
     # lamps and lighting controls (Fieldwatch: HOME)
     "Acuity lighting": "Lighting", "ELK LED strip": "Lighting", "LEDnetWF": "Lighting", "MELK": "Lighting",
     "NEEWER": "Lighting", "Philips Hue": "Lighting", "Triones": "Lighting",
@@ -667,7 +672,7 @@ def adv_field(d):
         out.append("cut=1")
     for key, col in (("phy", "adv_phy"), ("phy2", "adv_phy2")):
         v = str(d.get(col) or "").strip()
-        if v and _ADV_PHY.fullmatch(v) and v.upper() not in ("LE 1M", "1M"):
+        if v and _ADV_PHY.fullmatch(v) and v.upper() not in ("LE 1M", "1M", "UNUSED"):   # "unused": no secondary PHY
             out.append(f"{key}={v[3:] if v.upper().startswith('LE ') else v}")
     per = to_float(d.get("adv_periodic"))
     if per and 0 < per < 100000:
@@ -2135,7 +2140,7 @@ def adv_summary(log_hs, raw, rssi_max):
             txs[to_int(a["tx"])] += 1
         ext = ext or a.get("x") == "1"
         cut = cut or a.get("cut") == "1"
-        phys |= {a[k] for k in ("phy", "phy2") if a.get(k)}
+        phys |= {a[k] for k in ("phy", "phy2") if a.get(k) and a[k].lower() != "unused"}   # rows stored before 11 Dec 2026
     tx, tx_from = (txs.most_common(1)[0][0], "scan") if txs else (None, "")
     if tx is None and raw:
         for t, data in parse_ad(raw) or []:

@@ -6,6 +6,35 @@ are in `doc/whats_new.md` (shown under *✨ What's new* in the app).
 
 ---
 
+## [2026-12-11]
+
+### Changed
+- **License: MIT → GNU GPL v3** (`LICENSE` replaced by the author, the sole copyright holder). Versions
+  published up to commit a87ca15 (5 Dec 2026) were released under the MIT license. README: a License
+  section in the form of the author's MODE-S Wind project (copyright line, GPLv3, the bundled work
+  that keeps its own license, *Credit and commercial use*). About window (`static/info.js`) and the
+  phone app's About (`templates/app.html`): a *Licence* row with the copyright line, the GPLv3 link and
+  "no warranty". Guide footers (User, Mobile, Admin): GPLv3 in place of MIT; PDFs rebuilt, versions
+  unchanged.
+- `signature_classes.json` at catalog 155 (Fieldwatch 1.2.6, 9 Dec 2026): 515 names, 50 new, no new
+  class, none renamed; ScentAir retired. `SIG_LAYER`: Airthings, Aranet, Qingping, Sensirion, MOCREO,
+  Shelly BLU, Inspector BLE, Tilt hydrometer, Hi-Link LD2410 radar → Sensor; Blink charger → EV charger;
+  Canon printer → Printer; Alliance bt → Lighting; Trane → Heating & air; Specialized Turbo → Scooter &
+  bike; Windows PC → Windows PC.
+
+### Fixed
+- `adv_field()` kept Fieldwatch's `unused` (no secondary PHY) as `phy2=unused`, and the panel showed
+  *Advertising: LE unused* for most Bluetooth radios of a 1.2.4+ log. `adv_field()` drops it and
+  `adv_summary()` ignores it in rows already stored, so no Re-read is needed.
+
+### Not changed
+- Fieldwatch 1.2.6 against 1.2.5: `LogReplay.kt`, `LogStore.kt`, `SitExport.kt`, `GeoExport.kt`,
+  `Sit.kt`, `CollectionHealth.kt`, `ExportPick.kt`, `BleRadio.kt` and `WifiRadio.kt` are identical. The log
+  defect (`private var index = 0`) is still there. New in the app: the export switch *Leave out Mine*
+  (`exportOmitMine`, off by default), automation (alerts to another app, save the sit when it ends,
+  start the scan at boot), offline map files, tracker sensitivity.
+- Tests: 94 (two of them wider).
+
 ## [2026-12-05]
 
 Fieldwatch 1.2.1–1.2.5 (catalogs 119–141) and a snapshot with the days 13, 16, 24 and 29 Nov and 3 Dec.

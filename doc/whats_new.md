@@ -4,6 +4,14 @@ Short notes for users, newest first. Each version is one day of development (v.D
 The full technical history is in CHANGELOG.md. The newest heading gives the version shown
 under the app name.
 
+## v.11122026 — GNU GPL v3, and in step with Fieldwatch 1.2.6
+
+- **Harava is now under the GNU General Public License v3** — it was under the MIT licence. You may use, study, change and share Harava as before; a work built on it must be shared under the GPLv3 too, with its source code. The About window, the README and the guides say so. The bundled Leaflet and Chart.js and the signature names taken from Fieldwatch keep their own licences.
+- **Fieldwatch 1.2.6 needs nothing new from Harava** — its log, Sit and Collection exports are written as in 1.2.5. The signature table is at catalog 155: 50 new signatures have their layers, among them air and temperature sensors (Aranet, Airthings, Qingping, Sensirion) on *Sensor*, a Windows PC by its factory name on *Windows PC*, and an e-bike computer on *Scooter & bike*.
+- **Two things to know in Fieldwatch 1.2.6** — the export window has a new switch *Leave out Mine*: keep it off for Harava, or the radios you marked as yours in Fieldwatch are missing from the file. And an export opens on the format you used last: after a *Collection* export, set the next one back to CSV.
+- **"LE unused" is gone** — where a radio has no second transmission mode, Fieldwatch writes *unused*, and Harava showed that as *Advertising: LE unused*. It no longer does; nothing needs to be read again.
+- **The log defect is still there in 1.2.6** — keep *Settings → Rotate at* at 4096 KB and clear the log after each import.
+
 ## v.05122026 — In step with Fieldwatch 1.2.5, and 57 new rules
 
 - **Fieldwatch renamed its Find My signature again** — from 1.2.4 it is *AirTag / Find My*, its third name in three weeks. A log of 3 December had 662 hears under the new name, which the table did not know. Harava now follows the signature by the id Fieldwatch gives it, which stays the same through a rename, and takes any signature name with "AirTag" in it for the Find My one. The next rename needs no fix.
