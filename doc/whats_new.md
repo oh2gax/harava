@@ -4,6 +4,12 @@ Short notes for users, newest first. Each version is one day of development (v.D
 The full technical history is in CHANGELOG.md. The newest heading gives the version shown
 under the app name.
 
+## v.28122026 — In step with Fieldwatch 1.2.7
+
+- **Fieldwatch 1.2.7 needs nothing new from Harava** — its log, Sit and Collection exports are written as in 1.2.6. The signature table is at catalog 170: 50 new signatures have their layers, among them lamps and LED controllers (Nanoleaf, WiZ, Cync, Twinkly) on *Lighting*, a shared Lime scooter or bike and bike parts on *Scooter & bike*, more dashcams on *Vehicle* and more headsets on *Audio*.
+- **Two things to know in Fieldwatch 1.2.7** — a new scan switch *Hear advertisements only* (Settings → Scanning; only on phones that offer it): keep it off for Harava. With it on, Fieldwatch does not ask a radio for its second message, where the name often is, so fewer radios would be identified. And there is a new export format *BLE pcap*, a file for Wireshark: Harava does not read it. An export opens on the format you used last, so after a pcap export set the next one back to CSV.
+- **The log defect is still there in 1.2.7** — keep *Settings → Rotate at* at 4096 KB and clear the log after each import.
+
 ## v.11122026 — GNU GPL v3, and in step with Fieldwatch 1.2.6
 
 - **Harava is now under the GNU General Public License v3** — it was under the MIT licence. You may use, study, change and share Harava as before; a work built on it must be shared under the GPLv3 too, with its source code. The About window, the README and the guides say so. The bundled Leaflet and Chart.js and the signature names taken from Fieldwatch keep their own licences.

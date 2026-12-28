@@ -6,6 +6,17 @@ are in `doc/whats_new.md` (shown under *✨ What's new* in the app).
 
 ---
 
+## [2026-12-28]
+
+### Changed
+- `signature_classes.json` at catalog 170 (Fieldwatch 1.2.7, 19 Dec 2026): 565 names, 50 new, no new
+  class, none renamed or removed. `SIG_LAYER`: Cync, WiZ, Twinkly, Nanoleaf, SP110E, SP548E → Lighting;
+  Aquanta → Heating & air; Lime, SRAM, Trek CarBack → Scooter & bike.
+
+### Not changed
+- Fieldwatch 1.2.7 writes the log, Sit and Collection exports as 1.2.6 does. Its new *BLE pcap* export
+  is not read by Harava. `tools/update_fieldwatch_signatures.py` needed no change.
+
 ## [2026-12-11]
 
 ### Changed

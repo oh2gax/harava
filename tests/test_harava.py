@@ -460,7 +460,11 @@ class Rules(TempStore):
                              # catalogs 142-155
                              ("Aranet", "Sensor"), ("Blink charger", "EV charger"), ("Canon printer", "Printer"),
                              ("Trane", "Heating & air"), ("eQ-3", "Heating & air"), ("Specialized Turbo", "Scooter & bike"),
-                             ("Windows PC", "Windows PC"), ("SwitchBot", "Home & IoT"), ("Teltonika EYE", "Beacon")):
+                             ("Windows PC", "Windows PC"), ("SwitchBot", "Home & IoT"), ("Teltonika EYE", "Beacon"),
+                             # catalogs 156-170
+                             ("Nanoleaf", "Lighting"), ("WiZ", "Lighting"), ("Aquanta", "Heating & air"),
+                             ("Lime", "Scooter & bike"), ("SRAM", "Scooter & bike"), ("Thinkware", "Vehicle"),
+                             ("Jabra", "Audio"), ("Ecovacs", "Home & IoT"), ("CoolLED", "Shelf label / sign")):
             self.assertEqual(H.classify(fleets, "", "BLE")[1], want, fleets)
         for layer in ("Lighting", "Heating & air", "Scooter & bike", "Work vehicle"):
             self.assertIn(layer, H.LAYERS)

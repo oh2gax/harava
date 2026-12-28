@@ -308,6 +308,10 @@ SIG_LAYER = {
     "Shelly BLU": "Sensor", "Inspector BLE": "Sensor", "Tilt hydrometer": "Sensor", "Hi-Link LD2410 radar": "Sensor",
     "Blink charger": "EV charger", "Canon printer": "Printer", "Alliance bt": "Lighting", "Trane": "Heating & air",
     "Specialized Turbo": "Scooter & bike", "Windows PC": "Windows PC",
+    # catalogs 156-170 (Fieldwatch 1.2.7)
+    "Cync": "Lighting", "WiZ": "Lighting", "Twinkly": "Lighting", "Nanoleaf": "Lighting", "SP110E": "Lighting",
+    "SP548E": "Lighting", "Aquanta": "Heating & air",
+    "Lime": "Scooter & bike", "SRAM": "Scooter & bike", "Trek CarBack": "Scooter & bike",
     # lamps and lighting controls (Fieldwatch: HOME)
     "Acuity lighting": "Lighting", "ELK LED strip": "Lighting", "LEDnetWF": "Lighting", "MELK": "Lighting",
     "NEEWER": "Lighting", "Philips Hue": "Lighting", "Triones": "Lighting",
